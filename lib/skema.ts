@@ -103,3 +103,172 @@ export const skemaDaftar = z.object({
     .max(80, "Nama lengkap maksimal 80 karakter"),
   kataSandi: z.string().min(8, "Kata sandi minimal 8 karakter"),
 });
+
+// ============================================================================
+// Skema REST API v1 (/api/v1/komponen)
+// ============================================================================
+
+const INT4_MAX = 2_147_483_647;
+
+export const skemaIdPositif = z
+  .string()
+  .trim()
+  .regex(/^[1-9]\d*$/, "ID harus berupa bilangan bulat positif")
+  .transform((val) => Number(val))
+  .pipe(
+    z
+      .number()
+      .int("ID harus berupa bilangan bulat positif")
+      .positive("ID harus lebih besar dari 0")
+      .max(INT4_MAX, "ID melebihi batas maksimum integer 32-bit"),
+  );
+
+const skemaHargaApi = z
+  .number({ error: "Harga wajib berupa angka" })
+  .int("Harga harus berupa bilangan bulat")
+  .min(10000, "Harga minimal Rp10.000")
+  .max(100000000, "Harga maksimal Rp100.000.000");
+
+const skemaGambarApi = z
+  .string()
+  .trim()
+  .max(500, "URL gambar maksimal 500 karakter")
+  .nullable()
+  .optional();
+
+export const skemaBuatKomponen = z.object({
+  nama: skemaKomponen.shape.nama,
+  kategori: z.enum(kategoriKomponen, {
+    error: "Kategori komponen tidak valid",
+  }),
+  harga: skemaHargaApi,
+  deskripsi: skemaKomponen.shape.deskripsi,
+  tersedia: z
+    .boolean({ error: "Field tersedia harus berupa boolean" })
+    .default(true),
+  gambar: skemaGambarApi,
+});
+
+export type MasukanBuatKomponenApi = z.infer<typeof skemaBuatKomponen>;
+
+export const skemaUbahKomponen = z
+  .object({
+    nama: skemaKomponen.shape.nama.optional(),
+    kategori: z
+      .enum(kategoriKomponen, {
+        error: "Kategori komponen tidak valid",
+      })
+      .optional(),
+    harga: skemaHargaApi.optional(),
+    deskripsi: skemaKomponen.shape.deskripsi.optional(),
+    tersedia: z
+      .boolean({ error: "Field tersedia harus berupa boolean" })
+      .optional(),
+    gambar: skemaGambarApi,
+  })
+  .refine(
+    (data) => Object.values(data).some((nilai) => nilai !== undefined),
+    {
+      message: "Minimal satu field harus diisi untuk pembaruan parsial",
+    },
+  );
+
+export type MasukanUbahKomponenApi = z.infer<typeof skemaUbahKomponen>;
+
+const skemaBilanganQuery = (pesan: string) =>
+  z
+    .string()
+    .trim()
+    .regex(/^\d+$/, pesan)
+    .transform((val) => Number(val))
+    .pipe(z.number().int(pesan).max(INT4_MAX, "Nilai melebihi batas integer"));
+
+export const urutanKomponenApi = [
+  "dibuatPada_desc",
+  "dibuatPada_asc",
+  "harga_asc",
+  "harga_desc",
+  "nama_asc",
+  "nama_desc",
+] as const;
+
+export type UrutanKomponenApi = (typeof urutanKomponenApi)[number];
+
+export const skemaQueryKomponen = z
+  .object({
+    halaman: skemaBilanganQuery("Parameter halaman harus berupa bilangan bulat positif")
+      .pipe(z.number().int().min(1, "Parameter halaman minimal 1"))
+      .optional()
+      .default(1),
+    batas: skemaBilanganQuery("Parameter batas harus berupa bilangan bulat")
+      .pipe(
+        z
+          .number()
+          .int()
+          .min(1, "Parameter batas minimal 1")
+          .max(50, "Parameter batas maksimal 50"),
+      )
+      .optional()
+      .default(10),
+    kategori: z
+      .enum(kategoriKomponen, {
+        error: "Parameter kategori tidak valid",
+      })
+      .optional(),
+    tersedia: z
+      .stringbool({ error: "Parameter tersedia harus bernilai true atau false" })
+      .optional(),
+    q: z
+      .string()
+      .trim()
+      .max(100, "Kata kunci pencarian maksimal 100 karakter")
+      .optional(),
+    hargaMin: skemaBilanganQuery("Parameter hargaMin harus berupa bilangan bulat >= 0").optional(),
+    hargaMax: skemaBilanganQuery("Parameter hargaMax harus berupa bilangan bulat >= 0").optional(),
+    urutkan: z
+      .enum(urutanKomponenApi, {
+        error: "Parameter urutkan tidak valid",
+      })
+      .optional()
+      .default("dibuatPada_desc"),
+  })
+  .refine(
+    (data) =>
+      data.hargaMin === undefined ||
+      data.hargaMax === undefined ||
+      data.hargaMin <= data.hargaMax,
+    {
+      path: ["hargaMin"],
+      message: "Parameter hargaMin tidak boleh lebih besar dari hargaMax",
+    },
+  );
+
+export type QueryKomponenApi = z.infer<typeof skemaQueryKomponen>;
+
+export const skemaQueryUlasan = z.object({
+  halaman: skemaBilanganQuery("Parameter halaman harus berupa bilangan bulat positif")
+    .pipe(z.number().int().min(1, "Parameter halaman minimal 1"))
+    .optional()
+    .default(1),
+  batas: skemaBilanganQuery("Parameter batas harus berupa bilangan bulat")
+    .pipe(
+      z
+        .number()
+        .int()
+        .min(1, "Parameter batas minimal 1")
+        .max(50, "Parameter batas maksimal 50"),
+    )
+    .optional()
+    .default(10),
+  nilaiMin: skemaBilanganQuery("Parameter nilaiMin harus berupa bilangan bulat 1-5")
+    .pipe(
+      z
+        .number()
+        .int()
+        .min(1, "Parameter nilaiMin minimal 1")
+        .max(5, "Parameter nilaiMin maksimal 5"),
+    )
+    .optional(),
+});
+
+export type QueryUlasanApi = z.infer<typeof skemaQueryUlasan>;
