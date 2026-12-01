@@ -1,0 +1,637 @@
+openapi: 3.1.0
+info:
+  title: ShiinaLab PC Builder API
+  version: 1.0.0
+  description: >
+    RESTful API v1 untuk mengelola katalog komponen PC (`Komponen`) dan membaca
+    ulasan terkait (`Ulasan`) pada aplikasi ShiinaLab PC Builder. Seluruh respons
+    galat mengikuti format Problem Details RFC 9457 (`application/problem+json`).
+  contact:
+    name: ShiinaLab PC Builder
+servers:
+  - url: /api/v1
+    description: Server lokal (Next.js App Router)
+security: []
+tags:
+  - name: Komponen
+    description: Operasi CRUD koleksi dan detail katalog komponen PC (tanpa PUT).
+  - name: Ulasan
+    description: Operasi pembacaan ulasan yang berelasi dengan komponen PC.
+
+paths:
+  /komponen:
+    get:
+      tags:
+        - Komponen
+      summary: Ambil daftar komponen PC dengan filter dan paginasi
+      description: >
+        Mengembalikan koleksi komponen PC yang terpaginasi beserta metadata
+        jumlah total data dalam satu transaksi Prisma.
+      operationId: daftarKomponen
+      parameters:
+        - $ref: "#/components/parameters/HalamanQuery"
+        - $ref: "#/components/parameters/BatasQuery"
+        - name: kategori
+          in: query
+          required: false
+          description: Filter berdasarkan kategori komponen.
+          schema:
+            $ref: "#/components/schemas/KategoriKomponen"
+        - name: tersedia
+          in: query
+          required: false
+          description: Filter status ketersediaan komponen (`true` atau `false`).
+          schema:
+            type: boolean
+        - name: q
+          in: query
+          required: false
+          description: Pencarian teks (case-insensitive) pada nama atau deskripsi komponen.
+          schema:
+            type: string
+            maxLength: 100
+        - name: hargaMin
+          in: query
+          required: false
+          description: Batas bawah harga komponen (bilangan bulat >= 0, tidak boleh lebih besar dari hargaMax).
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 2147483647
+        - name: hargaMax
+          in: query
+          required: false
+          description: Batas atas harga komponen (bilangan bulat >= 0).
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 2147483647
+        - name: urutkan
+          in: query
+          required: false
+          description: Urutan hasil koleksi komponen.
+          schema:
+            $ref: "#/components/schemas/UrutanKomponen"
+      responses:
+        "200":
+          description: Daftar komponen berhasil diambil.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DaftarKomponenResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "500":
+          $ref: "#/components/responses/InternalServerErrorProblem"
+
+    post:
+      tags:
+        - Komponen
+      summary: Tambah komponen PC baru ke katalog
+      description: >
+        Memvalidasi body JSON dengan Zod (`skemaBuatKomponen`), menyimpan
+        komponen baru ke PostgreSQL, dan mengembalikan header `Location`.
+      operationId: buatKomponen
+      requestBody:
+        required: true
+        description: Data komponen PC baru yang akan ditambahkan.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BuatKomponenInput"
+      responses:
+        "201":
+          description: Komponen baru berhasil dibuat.
+          headers:
+            Location:
+              description: Path relatif menuju resource komponen yang baru dibuat.
+              required: true
+              schema:
+                type: string
+                example: /api/v1/komponen/15
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DetailKomponenResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "409":
+          $ref: "#/components/responses/ConflictProblem"
+        "422":
+          $ref: "#/components/responses/ValidationProblem"
+        "500":
+          $ref: "#/components/responses/InternalServerErrorProblem"
+
+  /komponen/{id}:
+    parameters:
+      - $ref: "#/components/parameters/KomponenIdPath"
+
+    get:
+      tags:
+        - Komponen
+      summary: Ambil detail satu komponen PC berdasarkan ID
+      description: Mengembalikan satu objek komponen berdasarkan ID bilangan bulat positif.
+      operationId: detailKomponen
+      responses:
+        "200":
+          description: Detail komponen ditemukan.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DetailKomponenResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "500":
+          $ref: "#/components/responses/InternalServerErrorProblem"
+
+    patch:
+      tags:
+        - Komponen
+      summary: Perbarui sebagian data komponen PC
+      description: >
+        Memperbarui satu atau lebih field komponen secara parsial menggunakan
+        `skemaUbahKomponen`. Body kosong `{}` ditolak dengan status 422.
+      operationId: ubahKomponen
+      requestBody:
+        required: true
+        description: Field komponen yang ingin diubah (minimal satu field).
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UbahKomponenInput"
+      responses:
+        "200":
+          description: Data komponen berhasil diperbarui.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DetailKomponenResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "409":
+          $ref: "#/components/responses/ConflictProblem"
+        "422":
+          $ref: "#/components/responses/ValidationProblem"
+        "500":
+          $ref: "#/components/responses/InternalServerErrorProblem"
+
+    delete:
+      tags:
+        - Komponen
+      summary: Hapus komponen PC berdasarkan ID
+      description: >
+        Menghapus komponen jika tidak lagi memiliki ulasan terkait. Karena relasi
+        `Ulasan.komponen` memakai `onDelete: Restrict`, komponen yang masih
+        memiliki ulasan ditolak dengan status 409 Conflict.
+      operationId: hapusKomponen
+      responses:
+        "204":
+          description: Komponen berhasil dihapus (tanpa body respons).
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "409":
+          $ref: "#/components/responses/ConflictProblem"
+        "500":
+          $ref: "#/components/responses/InternalServerErrorProblem"
+
+  /komponen/{id}/ulasan:
+    parameters:
+      - $ref: "#/components/parameters/KomponenIdPath"
+
+    get:
+      tags:
+        - Ulasan
+      summary: Ambil daftar ulasan milik suatu komponen PC
+      description: >
+        Mengembalikan daftar ulasan yang berelasi dengan komponen `{id}`
+        beserta metadata paginasi. Mengembalikan 404 jika komponen induk tidak
+        ditemukan.
+      operationId: daftarUlasanKomponen
+      parameters:
+        - $ref: "#/components/parameters/HalamanQuery"
+        - $ref: "#/components/parameters/BatasQuery"
+        - name: nilaiMin
+          in: query
+          required: false
+          description: Filter rating ulasan minimum (1 sampai 5).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 5
+      responses:
+        "200":
+          description: Daftar ulasan komponen berhasil diambil.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DaftarUlasanResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "500":
+          $ref: "#/components/responses/InternalServerErrorProblem"
+
+components:
+  parameters:
+    KomponenIdPath:
+      name: id
+      in: path
+      required: true
+      description: ID komponen PC (bilangan bulat positif 32-bit).
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 2147483647
+        example: 1
+    HalamanQuery:
+      name: halaman
+      in: query
+      required: false
+      description: Nomor halaman paginasi (dimulai dari 1).
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    BatasQuery:
+      name: batas
+      in: query
+      required: false
+      description: Jumlah maksimum item per halaman (1 sampai 50).
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 10
+
+  schemas:
+    KategoriKomponen:
+      type: string
+      description: Enum kategori komponen PC sesuai model Prisma `Kategori`.
+      enum:
+        - Processor
+        - Motherboard
+        - GraphicsCard
+        - Memory
+        - Storage
+        - PowerSupply
+        - Case
+        - Cooler
+
+    UrutanKomponen:
+      type: string
+      description: Pilihan pengurutan daftar komponen.
+      default: dibuatPada_desc
+      enum:
+        - dibuatPada_desc
+        - dibuatPada_asc
+        - harga_asc
+        - harga_desc
+        - nama_asc
+        - nama_desc
+
+    Komponen:
+      type: object
+      required:
+        - id
+        - nama
+        - kategori
+        - harga
+        - deskripsi
+        - tersedia
+        - gambar
+        - dibuatPada
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          example: 1
+        nama:
+          type: string
+          minLength: 3
+          maxLength: 100
+          example: Intel Core i9-14900K Processor (Box)
+        kategori:
+          $ref: "#/components/schemas/KategoriKomponen"
+        harga:
+          type: integer
+          minimum: 10000
+          maximum: 100000000
+          example: 9200000
+        deskripsi:
+          type: string
+          minLength: 10
+          maxLength: 300
+          example: Prosesor desktop 24-core untuk workstation dan gaming kelas atas.
+        tersedia:
+          type: boolean
+          example: true
+        gambar:
+          type:
+            - string
+            - "null"
+          maxLength: 500
+          example: /images/intel-i9-14900k.jpg
+        dibuatPada:
+          type: string
+          format: date-time
+          example: "2026-11-06T00:39:54.000Z"
+
+    BuatKomponenInput:
+      type: object
+      required:
+        - nama
+        - kategori
+        - harga
+        - deskripsi
+      properties:
+        nama:
+          type: string
+          minLength: 3
+          maxLength: 100
+          example: AMD Ryzen 7 9800X3D Uji API
+        kategori:
+          $ref: "#/components/schemas/KategoriKomponen"
+        harga:
+          type: integer
+          minimum: 10000
+          maximum: 100000000
+          example: 8250000
+        deskripsi:
+          type: string
+          minLength: 10
+          maxLength: 300
+          example: Prosesor gaming 8-core 16-thread AM5 dengan teknologi 3D V-Cache.
+        tersedia:
+          type: boolean
+          default: true
+          example: true
+        gambar:
+          type:
+            - string
+            - "null"
+          maxLength: 500
+          example: null
+
+    UbahKomponenInput:
+      type: object
+      minProperties: 1
+      description: Minimal satu field wajib disertakan untuk pembaruan parsial.
+      properties:
+        nama:
+          type: string
+          minLength: 3
+          maxLength: 100
+          example: AMD Ryzen 7 9800X3D (Revisi)
+        kategori:
+          $ref: "#/components/schemas/KategoriKomponen"
+        harga:
+          type: integer
+          minimum: 10000
+          maximum: 100000000
+          example: 8500000
+        deskripsi:
+          type: string
+          minLength: 10
+          maxLength: 300
+          example: Deskripsi terbaru untuk prosesor gaming AM5 3D V-Cache.
+        tersedia:
+          type: boolean
+          example: false
+        gambar:
+          type:
+            - string
+            - "null"
+          maxLength: 500
+          example: /images/ryzen-box.jpg
+
+    Ulasan:
+      type: object
+      required:
+        - id
+        - nama
+        - nilai
+        - komentar
+        - dibuatPada
+        - komponenId
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          example: 1
+        nama:
+          type: string
+          example: Raka Pratama
+        nilai:
+          type: integer
+          minimum: 1
+          maximum: 5
+          example: 5
+        komentar:
+          type: string
+          example: Performa sangat stabil untuk rendering dan gaming 4K.
+        dibuatPada:
+          type: string
+          format: date-time
+          example: "2026-11-06T01:00:00.000Z"
+        komponenId:
+          type: integer
+          minimum: 1
+          example: 1
+
+    MetaPaginasi:
+      type: object
+      required:
+        - halaman
+        - batas
+        - total
+        - totalHalaman
+      properties:
+        halaman:
+          type: integer
+          minimum: 1
+          example: 1
+        batas:
+          type: integer
+          minimum: 1
+          maximum: 50
+          example: 10
+        total:
+          type: integer
+          minimum: 0
+          example: 12
+        totalHalaman:
+          type: integer
+          minimum: 0
+          example: 2
+
+    DaftarKomponenResponse:
+      type: object
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Komponen"
+        meta:
+          $ref: "#/components/schemas/MetaPaginasi"
+
+    DetailKomponenResponse:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/Komponen"
+
+    RingkasanKomponen:
+      type: object
+      required:
+        - id
+        - nama
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          example: 1
+        nama:
+          type: string
+          example: Intel Core i9-14900K Processor (Box)
+
+    DaftarUlasanResponse:
+      type: object
+      required:
+        - komponen
+        - data
+        - meta
+      properties:
+        komponen:
+          $ref: "#/components/schemas/RingkasanKomponen"
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Ulasan"
+        meta:
+          $ref: "#/components/schemas/MetaPaginasi"
+
+    ProblemErrorItem:
+      type: object
+      required:
+        - message
+      properties:
+        field:
+          type: string
+          example: harga
+        message:
+          type: string
+          example: Harga minimal Rp10.000
+        code:
+          type: string
+          example: too_small
+
+    ProblemDetails:
+      type: object
+      description: Format respons galat standar RFC 9457 (`application/problem+json`).
+      required:
+        - type
+        - title
+        - status
+      properties:
+        type:
+          type: string
+          format: uri
+          example: https://shiinalab.local/problems/validation-error
+        title:
+          type: string
+          example: Validasi Isi Gagal
+        status:
+          type: integer
+          example: 422
+        detail:
+          type: string
+          example: Satu atau lebih data yang dikirim tidak memenuhi ketentuan validasi.
+        instance:
+          type: string
+          example: /api/v1/komponen
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProblemErrorItem"
+
+  responses:
+    BadRequestProblem:
+      description: Permintaan tidak valid (parameter query/ID tidak valid atau JSON rusak).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+          example:
+            type: https://shiinalab.local/problems/invalid-query
+            title: Parameter Query Tidak Valid
+            status: 400
+            detail: Satu atau lebih parameter query tidak valid.
+            instance: /api/v1/komponen?batas=500
+            errors:
+              - field: batas
+                message: Parameter batas maksimal 50
+                code: too_big
+    NotFoundProblem:
+      description: Resource komponen tidak ditemukan.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+          example:
+            type: https://shiinalab.local/problems/not-found
+            title: Resource Tidak Ditemukan
+            status: 404
+            detail: Komponen dengan ID 999999 tidak ditemukan.
+            instance: /api/v1/komponen/999999
+    ConflictProblem:
+      description: Konflik data (nama komponen duplikat atau komponen masih memiliki relasi ulasan).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+          example:
+            type: https://shiinalab.local/problems/conflict
+            title: Konflik Data
+            status: 409
+            detail: "Komponen dengan ID 1 tidak dapat dihapus karena masih memiliki 2 ulasan terkait (aturan onDelete: Restrict)."
+            instance: /api/v1/komponen/1
+    ValidationProblem:
+      description: Validasi isi body gagal (skema Zod tidak terpenuhi atau body PATCH kosong).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+          example:
+            type: https://shiinalab.local/problems/validation-error
+            title: Validasi Isi Gagal
+            status: 422
+            detail: Satu atau lebih data yang dikirim tidak memenuhi ketentuan validasi.
+            instance: /api/v1/komponen
+            errors:
+              - field: harga
+                message: Harga minimal Rp10.000
+                code: too_small
+    InternalServerErrorProblem:
+      description: Kesalahan internal server.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+          example:
+            type: https://shiinalab.local/problems/internal-server-error
+            title: Kesalahan Internal Server
+            status: 500
+            detail: Terjadi kesalahan internal pada server.
+            instance: /api/v1/komponen
