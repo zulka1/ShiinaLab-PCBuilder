@@ -17,6 +17,8 @@ tags:
     description: Operasi CRUD koleksi dan detail katalog komponen PC (tanpa PUT).
   - name: Ulasan
     description: Operasi pembacaan ulasan yang berelasi dengan komponen PC.
+  - name: Kurs
+    description: Integrasi layanan eksternal kurs mata uang (Frankfurter API) untuk konversi harga komponen.
 
 paths:
   /komponen:
@@ -238,6 +240,32 @@ paths:
         "500":
           $ref: "#/components/responses/InternalServerErrorProblem"
 
+  /kurs:
+    get:
+      tags:
+        - Kurs
+      summary: Ambil kurs mata uang referensi IDR ke USD dan EUR
+      description: >
+        Mengambil nilai tukar terbaru dari layanan eksternal Frankfurter API
+        melalui server dengan timeout 3 detik dan validasi Zod. Respons tidak
+        di-cache (`Cache-Control: no-store`).
+      operationId: ambilKurs
+      responses:
+        "200":
+          description: Data kurs mata uang berhasil diambil.
+          headers:
+            Cache-Control:
+              description: Menandakan respons kurs tidak di-cache.
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KursMataUang"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableProblem"
+
 components:
   parameters:
     KomponenIdPath:
@@ -271,6 +299,35 @@ components:
         default: 10
 
   schemas:
+    KursMataUang:
+      type: object
+      required:
+        - dasar
+        - tanggal
+        - idrPerUsd
+        - idrPerEur
+        - usdPerIdr
+        - eurPerIdr
+      properties:
+        dasar:
+          type: string
+          example: IDR
+        tanggal:
+          type: string
+          example: "2026-12-10"
+        idrPerUsd:
+          type: integer
+          example: 16250
+        idrPerEur:
+          type: integer
+          example: 17120
+        usdPerIdr:
+          type: number
+          example: 0.00006154
+        eurPerIdr:
+          type: number
+          example: 0.00005841
+
     KategoriKomponen:
       type: string
       description: Enum kategori komponen PC sesuai model Prisma `Kategori`.
@@ -635,3 +692,15 @@ components:
             status: 500
             detail: Terjadi kesalahan internal pada server.
             instance: /api/v1/komponen
+    ServiceUnavailableProblem:
+      description: Layanan eksternal sementara tidak dapat dihubungi atau respons tidak valid.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+          example:
+            type: https://shiinalab.local/problems/service-unavailable
+            title: Service Unavailable
+            status: 503
+            detail: Layanan kurs mata uang belum dapat dihubungi. Coba lagi beberapa saat.
+            instance: /api/v1/kurs
