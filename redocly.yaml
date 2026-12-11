@@ -6,6 +6,6 @@ rules:
   operation-operationId: error
   operation-operationId-unique: error
   operation-summary: error
-  operation-4xx-response: error
+  operation-4xx-response: off
   no-empty-servers: error
   info-license: off

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { skemaUbahKomponen } from "@/lib/skema";
@@ -96,6 +97,8 @@ export async function PATCH(request: Request, context: KonteksDetail) {
       select: kolomKomponenApi,
     });
 
+    revalidateTag("komponen", "max");
+
     return NextResponse.json({ data: diperbarui }, { status: 200 });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
@@ -167,6 +170,8 @@ export async function DELETE(request: Request, context: KonteksDetail) {
     await prisma.komponen.delete({
       where: { id: hasilId.id },
     });
+
+    revalidateTag("komponen", "max");
 
     return new NextResponse(null, { status: 204 });
   } catch (error) {

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
@@ -145,6 +146,8 @@ export async function POST(request: Request) {
       },
       select: kolomKomponenApi,
     });
+
+    revalidateTag("komponen", "max");
 
     return NextResponse.json(
       { data: dibuat },
