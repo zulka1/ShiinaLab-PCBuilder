@@ -4,14 +4,105 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
-import { skemaKomponen } from "@/lib/skema";
-import { bacaSesi } from "@/lib/sesi";
+import { skemaIdPositif, skemaKomponen } from "@/lib/skema";
+import { ambilSesi } from "@/lib/dal";
+import { boleh, cakupanKomponen } from "@/lib/otorisasi";
+import { buatKomponenMilik, hapusKomponenMilik } from "@/lib/layanan/komponen";
 import { inferProductAttributes } from "@/app/data/mock-products";
+import type { StatusForm } from "@/lib/status-form";
+
+const SkemaHapusItem = z.object({
+  id: skemaIdPositif,
+});
+
+export async function buatItem(
+  _sebelumnya: StatusForm,
+  formData: FormData,
+): Promise<StatusForm> {
+  const pengguna = await ambilSesi();
+  if (!pengguna) {
+    return { pesan: "Sesi berakhir. Silakan masuk kembali." };
+  }
+  if (!boleh(pengguna, "komponen:buat")) {
+    return { pesan: "Anda tidak memiliki izin untuk menambahkan komponen." };
+  }
+
+  const mentah = Object.fromEntries(formData);
+  const tersediaRaw = formData.get("tersedia");
+  const tersedia =
+    tersediaRaw === "on" || tersediaRaw === "true" || tersediaRaw === null;
+
+  const hasil = skemaKomponen.safeParse({
+    ...mentah,
+    tersedia,
+  });
+
+  if (!hasil.success) {
+    return {
+      galat: z.flattenError(hasil.error).fieldErrors,
+      pesan: "Periksa kembali isian formulir komponen.",
+    };
+  }
+
+  const gambarInput = hasil.data.gambar?.trim() || null;
+  const inferred = inferProductAttributes(
+    hasil.data.nama,
+    hasil.data.kategori,
+    gambarInput,
+  );
+
+  try {
+    await buatKomponenMilik(pengguna, {
+      nama: hasil.data.nama,
+      kategori: hasil.data.kategori,
+      harga: hasil.data.harga,
+      deskripsi: hasil.data.deskripsi,
+      tersedia: hasil.data.tersedia,
+      gambar: gambarInput || inferred.image,
+    });
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+      return { pesan: "Nama komponen sudah terdaftar di katalog." };
+    }
+    return { pesan: "Gagal menyimpan komponen ke PostgreSQL." };
+  }
+
+  revalidatePath("/shop");
+  revalidatePath("/admin");
+  return { pesan: "Komponen berhasil ditambahkan." };
+}
+
+export async function hapusItem(
+  _sebelumnya: StatusForm,
+  formData: FormData,
+): Promise<StatusForm> {
+  const pengguna = await ambilSesi();
+  if (!pengguna) {
+    return { pesan: "Silakan masuk terlebih dahulu." };
+  }
+
+  const hasil = SkemaHapusItem.safeParse({ id: formData.get("id") });
+  if (!hasil.success) {
+    return { pesan: "ID komponen tidak valid." };
+  }
+
+  const terhapus = await hapusKomponenMilik(pengguna, hasil.data.id);
+  if (!terhapus) {
+    return { pesan: "Item tidak ditemukan." };
+  }
+
+  revalidatePath("/shop");
+  revalidatePath("/admin");
+  return { pesan: "Item berhasil dihapus." };
+}
 
 export async function tambahKomponenAdmin(formData: FormData) {
-  const sesi = await bacaSesi();
-  if (!sesi || sesi.peran !== "admin") {
-    return { error: "Akses ditolak. Hanya Super Admin yang dapat mengelola inventaris." };
+  const pengguna = await ambilSesi();
+  if (!pengguna) {
+    return { error: "Silakan masuk terlebih dahulu." };
+  }
+  if (!boleh(pengguna, "komponen:buat")) {
+    return { error: "Akses ditolak. Anda tidak memiliki izin menambah komponen." };
   }
 
   const mentah = Object.fromEntries(formData);
@@ -38,15 +129,13 @@ export async function tambahKomponenAdmin(formData: FormData) {
   );
 
   try {
-    const item = await prisma.komponen.create({
-      data: {
-        nama: hasil.data.nama,
-        kategori: hasil.data.kategori,
-        harga: hasil.data.harga,
-        deskripsi: hasil.data.deskripsi,
-        tersedia: hasil.data.tersedia,
-        gambar: gambarInput || inferred.image,
-      },
+    const item = await buatKomponenMilik(pengguna, {
+      nama: hasil.data.nama,
+      kategori: hasil.data.kategori,
+      harga: hasil.data.harga,
+      deskripsi: hasil.data.deskripsi,
+      tersedia: hasil.data.tersedia,
+      gambar: gambarInput || inferred.image,
     });
     revalidatePath("/shop");
     revalidatePath("/admin");
@@ -62,9 +151,9 @@ export async function tambahKomponenAdmin(formData: FormData) {
 export async function editKomponenAdmin(
   formData: FormData,
 ): Promise<{ item?: unknown; error?: string }> {
-  const sesi = await bacaSesi();
-  if (!sesi || sesi.peran !== "admin") {
-    return { error: "Akses ditolak: Hanya Super Admin yang dapat mengubah data komponen." };
+  const pengguna = await ambilSesi();
+  if (!pengguna) {
+    return { error: "Silakan masuk terlebih dahulu." };
   }
 
   const id = Number(formData.get("id"));
@@ -79,6 +168,14 @@ export async function editKomponenAdmin(
     const flat = z.flattenError(hasil.error).fieldErrors;
     const firstMsg = Object.values(flat).flat().find(Boolean);
     return { error: firstMsg || "Periksa kembali isian formulir komponen." };
+  }
+
+  const target = await prisma.komponen.findFirst({
+    where: { id, ...cakupanKomponen(pengguna) },
+    select: { id: true },
+  });
+  if (!target) {
+    return { error: "Item tidak ditemukan." };
   }
 
   const gambarInput = hasil.data.gambar?.trim() || null;
@@ -118,15 +215,19 @@ export async function toggleStokKomponen(
   nextStatus: boolean,
 ): Promise<{ success?: boolean; error?: string }> {
   try {
-    const sesi = await bacaSesi();
-    if (!sesi || sesi.peran !== "admin") {
-      return { error: "Akses ditolak: Hanya Super Admin yang dapat mengubah status stok." };
+    const pengguna = await ambilSesi();
+    if (!pengguna) {
+      return { error: "Silakan masuk terlebih dahulu." };
     }
 
-    await prisma.komponen.update({
-      where: { id },
+    const hasil = await prisma.komponen.updateMany({
+      where: { id, ...cakupanKomponen(pengguna) },
       data: { tersedia: nextStatus },
     });
+
+    if (hasil.count === 0) {
+      return { error: "Item tidak ditemukan." };
+    }
 
     revalidatePath("/shop");
     revalidatePath(`/shop/${id}`);
@@ -141,16 +242,15 @@ export async function hapusKomponenAdmin(
   id: number,
 ): Promise<{ success?: boolean; error?: string }> {
   try {
-    const sesi = await bacaSesi();
-    if (!sesi || sesi.peran !== "admin") {
-      return { error: "Akses ditolak: Hanya Super Admin yang dapat menghapus komponen." };
+    const pengguna = await ambilSesi();
+    if (!pengguna) {
+      return { error: "Silakan masuk terlebih dahulu." };
     }
 
-    // MODUL 7 PERBAIKAN: Transaksi atomik agar ulasan terkait ikut terhapus bersama komponen
-    await prisma.$transaction([
-      prisma.ulasan.deleteMany({ where: { komponenId: id } }),
-      prisma.komponen.delete({ where: { id } }),
-    ]);
+    const terhapus = await hapusKomponenMilik(pengguna, id);
+    if (!terhapus) {
+      return { error: "Item tidak ditemukan." };
+    }
 
     revalidatePath("/shop");
     revalidatePath("/admin");

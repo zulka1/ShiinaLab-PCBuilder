@@ -1,88 +1,26 @@
 "use server";
 
-import argon2 from "argon2";
-import { z } from "zod";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { Prisma } from "@/generated/prisma/client";
-import { prisma } from "@/lib/prisma";
-import { skemaDaftar, skemaMasuk } from "@/lib/skema";
-import { buatSesi, hapusSesi } from "@/lib/sesi";
+import { isAPIError } from "better-auth/api";
+import { z } from "zod";
+import { auth } from "@/lib/auth";
 import type { StatusForm } from "@/lib/status-form";
 
-export async function masuk(
-  _sebelumnya: StatusForm,
-  formData: FormData,
-): Promise<StatusForm> {
-  const mentah = Object.fromEntries(formData);
-  const hasil = skemaMasuk.safeParse(mentah);
-  if (!hasil.success) {
-    return {
-      galat: z.flattenError(hasil.error).fieldErrors,
-      pesan: "Periksa kembali isian formulir masuk.",
-      nilai: { email: String(mentah.email ?? "") },
-    };
-  }
+const SkemaDaftar = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, "Nama lengkap minimal 2 karakter.")
+    .max(80, "Nama lengkap maksimal 80 karakter."),
+  email: z.string().trim().email("Format email tidak valid."),
+  password: z
+    .string()
+    .min(8, "Kata sandi minimal 8 karakter.")
+    .max(128, "Kata sandi maksimal 128 karakter."),
+});
 
-  const { email: identitas, kataSandi } = hasil.data;
-
-  let pengguna = await prisma.pengguna.findFirst({
-    where: {
-      OR: [
-        { email: { equals: identitas, mode: "insensitive" } },
-        { username: { equals: identitas, mode: "insensitive" } },
-      ],
-    },
-  });
-
-  // Kompatibilitas penuh Modul 5 (.env.local DEMO_EMAIL / DEMO_KATA_SANDI)
-  if (
-    !pengguna &&
-    process.env.DEMO_EMAIL &&
-    process.env.DEMO_KATA_SANDI &&
-    identitas.toLowerCase() === process.env.DEMO_EMAIL.toLowerCase() &&
-    kataSandi === process.env.DEMO_KATA_SANDI
-  ) {
-    const hash = await argon2.hash(kataSandi, { type: argon2.argon2id });
-    pengguna = await prisma.pengguna.upsert({
-      where: { email: process.env.DEMO_EMAIL },
-      update: { peran: "admin", passwordHash: hash },
-      create: {
-        username: "pengelola",
-        email: process.env.DEMO_EMAIL,
-        namaLengkap: "Pengelola Katalog ShiinaLab",
-        passwordHash: hash,
-        peran: "admin",
-      },
-    });
-  }
-
-  if (!pengguna) {
-    return {
-      pesan: "Email/username atau kata sandi salah.",
-      nilai: { email: identitas },
-    };
-  }
-
-  const cocok = await argon2.verify(pengguna.passwordHash, kataSandi);
-  if (!cocok) {
-    return {
-      pesan: "Email/username atau kata sandi salah.",
-      nilai: { email: identitas },
-    };
-  }
-
-  const sesi = await buatSesi(pengguna.id);
-  const tujuan = String(mentah.tujuan ?? "");
-  if (tujuan.startsWith("/") && !tujuan.startsWith("//")) {
-    redirect(tujuan);
-  }
-
-  if (sesi?.peran === "admin") {
-    redirect("/admin");
-  }
-
-  redirect("/account");
-}
+const SkemaMasuk = SkemaDaftar.pick({ email: true, password: true });
 
 export async function daftar(
   _sebelumnya: StatusForm,
@@ -90,12 +28,11 @@ export async function daftar(
 ): Promise<StatusForm> {
   const mentah = Object.fromEntries(formData);
   const nilai = {
-    username: String(mentah.username ?? ""),
+    name: String(mentah.name ?? ""),
     email: String(mentah.email ?? ""),
-    namaLengkap: String(mentah.namaLengkap ?? ""),
   };
 
-  const hasil = skemaDaftar.safeParse(mentah);
+  const hasil = SkemaDaftar.safeParse(mentah);
   if (!hasil.success) {
     return {
       galat: z.flattenError(hasil.error).fieldErrors,
@@ -104,28 +41,19 @@ export async function daftar(
     };
   }
 
-  const { username, email, namaLengkap, kataSandi } = hasil.data;
-
   try {
-    const passwordHash = await argon2.hash(kataSandi, {
-      type: argon2.argon2id,
-    });
-
-    const penggunaBaru = await prisma.pengguna.create({
-      data: {
-        username,
-        email,
-        namaLengkap,
-        passwordHash,
-        peran: "user",
+    await auth.api.signUpEmail({
+      body: {
+        name: hasil.data.name,
+        email: hasil.data.email,
+        password: hasil.data.password,
       },
+      headers: await headers(),
     });
-
-    await buatSesi(penggunaBaru.id);
   } catch (e) {
-    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+    if (isAPIError(e)) {
       return {
-        pesan: "Username atau email sudah terdaftar pada akun lain.",
+        pesan: e.body?.message || "Email sudah terdaftar atau pendaftaran gagal.",
         nilai,
       };
     }
@@ -138,7 +66,61 @@ export async function daftar(
   redirect("/account");
 }
 
+export async function masuk(
+  _sebelumnya: StatusForm,
+  formData: FormData,
+): Promise<StatusForm> {
+  const mentah = Object.fromEntries(formData);
+  const nilai = {
+    email: String(mentah.email ?? ""),
+  };
+
+  const hasil = SkemaMasuk.safeParse(mentah);
+  if (!hasil.success) {
+    return {
+      pesan: "Email atau kata sandi salah.",
+      nilai,
+    };
+  }
+
+  let peranPengguna: string | null | undefined;
+  try {
+    const res = await auth.api.signInEmail({
+      body: {
+        email: hasil.data.email,
+        password: hasil.data.password,
+      },
+      headers: await headers(),
+    });
+    peranPengguna = (res?.user as { role?: string | null } | undefined)?.role;
+  } catch (e) {
+    if (isAPIError(e)) {
+      return {
+        pesan: "Email atau kata sandi salah.",
+        nilai,
+      };
+    }
+    return {
+      pesan: "Gagal masuk ke sistem. Silakan coba lagi.",
+      nilai,
+    };
+  }
+
+  const tujuan = String(mentah.tujuan ?? "");
+  if (tujuan.startsWith("/") && !tujuan.startsWith("//")) {
+    redirect(tujuan);
+  }
+
+  if (peranPengguna === "ADMIN") {
+    redirect("/admin");
+  }
+
+  redirect("/account");
+}
+
 export async function keluar() {
-  await hapusSesi();
-  redirect("/");
+  await auth.api.signOut({
+    headers: await headers(),
+  });
+  redirect("/masuk");
 }

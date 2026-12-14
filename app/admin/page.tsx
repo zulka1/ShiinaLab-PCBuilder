@@ -1,31 +1,26 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { bacaSesi } from "@/lib/sesi";
+import TombolKeluar from "@/components/TombolKeluar";
+import { sesiWajib } from "@/lib/dal";
+import { daftarKomponenMilik } from "@/lib/layanan/komponen";
 import { prisma } from "@/lib/prisma";
 import { AdminWorkspace } from "./AdminWorkspace";
 
 export const metadata: Metadata = {
   title: "Admin Console | ShiinaLab 2026",
-  description: "Super Admin hardware inventory management, stock controls, and system telemetry.",
+  description: "Hardware inventory management, stock controls, and system telemetry.",
 };
 
 export const instant = false;
 
 export default async function AdminPage() {
   await connection();
-  const sesi = await bacaSesi();
+  const pengguna = await sesiWajib();
 
-  if (!sesi || sesi.peran !== "admin") {
-    redirect("/masuk?pesan=Akses+khusus+Super+Admin.+Silakan+masuk+dengan+akun+admin.");
-  }
-
-  // Fetch real inventory and builds from PostgreSQL
+  // Fetch scoped inventory and builds from PostgreSQL
   const [komponenList, totalBuilds] = await Promise.all([
-    prisma.komponen.findMany({
-      orderBy: { dibuatPada: "desc" },
-    }),
+    daftarKomponenMilik(pengguna),
     prisma.rakitanTersimpan.count(),
   ]);
 
@@ -103,13 +98,7 @@ export default async function AdminPage() {
             <span>Store Front</span>
             <span>↗</span>
           </Link>
-          <Link
-            href="/api/auth/logout"
-            className="flex items-center justify-between px-3 py-2 rounded-xl text-rose-600 hover:bg-rose-50 font-bold transition"
-          >
-            <span>Sign Out</span>
-            <span>⎋</span>
-          </Link>
+          <TombolKeluar className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-rose-600 hover:bg-rose-50 font-bold transition" />
         </div>
       </aside>
 
@@ -119,7 +108,7 @@ export default async function AdminPage() {
         <header className="h-16 bg-white border-b border-slate-200/90 px-6 sm:px-10 flex items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <span className="px-3 py-1 rounded-full text-[11px] font-extrabold bg-blue-50 text-blue-700 border border-blue-200/80">
-              Role: Super Admin
+              Role: {pengguna.peran}
             </span>
           </div>
 
@@ -138,11 +127,11 @@ export default async function AdminPage() {
             <span className="text-slate-400 cursor-pointer text-sm">🔔</span>
 
             <div className="flex items-center gap-2 pl-2 border-l border-slate-200">
-              <div className="w-8 h-8 rounded-full bg-slate-900 text-white font-extrabold flex items-center justify-center text-xs">
-                A
+              <div className="w-8 h-8 rounded-full bg-slate-900 text-white font-extrabold flex items-center justify-center text-xs uppercase">
+                {(pengguna.name || pengguna.email || "U").charAt(0)}
               </div>
               <span className="text-xs font-extrabold text-slate-900 hidden sm:inline">
-                {sesi.namaLengkap || sesi.username || "admin"}
+                {pengguna.name || pengguna.email || pengguna.id}
               </span>
             </div>
           </div>

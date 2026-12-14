@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import TombolKeluar from "@/components/TombolKeluar";
 
 export type SitePage = "home" | "shop" | "builder" | "account" | "about" | "tentang" | "admin";
 
@@ -21,10 +22,9 @@ export function SiteHeader({ activePage }: { activePage: SitePage }) {
   const [searchQuery, setSearchQuery] = useState("");
   const [cartCount, setCartCount] = useState(0);
   const [user, setUser] = useState<{
-    id: number;
-    username: string;
-    fullName: string | null;
-    email: string | null;
+    id: string;
+    name: string;
+    email: string;
     role: string;
   } | null>(null);
 
@@ -35,11 +35,16 @@ export function SiteHeader({ activePage }: { activePage: SitePage }) {
 
     const fetchUser = async () => {
       try {
-        const res = await fetch("/api/account/profile");
+        const res = await fetch("/api/auth/get-session", { cache: "no-store" });
         if (res.ok) {
           const data = await res.json();
           if (data?.user) {
-            setUser(data.user);
+            setUser({
+              id: String(data.user.id),
+              name: String(data.user.name ?? data.user.email ?? "User"),
+              email: String(data.user.email ?? ""),
+              role: String(data.user.role ?? "PENGGUNA"),
+            });
           } else {
             setUser(null);
           }
@@ -226,10 +231,10 @@ export function SiteHeader({ activePage }: { activePage: SitePage }) {
                 aria-haspopup="menu"
               >
                 <div className="w-7 h-7 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center uppercase shadow-2xs">
-                  {(user.fullName || user.username).charAt(0)}
+                  {user.name.charAt(0)}
                 </div>
                 <span className="text-xs font-bold text-slate-800 max-w-[110px] truncate hidden sm:inline">
-                  {user.fullName || user.username}
+                  {user.name}
                 </span>
                 <svg
                   width="12"
@@ -252,13 +257,13 @@ export function SiteHeader({ activePage }: { activePage: SitePage }) {
                 >
                   <div className="px-4 py-2.5 border-b border-slate-100">
                     <p className="font-extrabold text-slate-900 truncate">
-                      {user.fullName || user.username}
+                      {user.name}
                     </p>
                     <p className="text-slate-400 text-[11px] truncate">
-                      {user.email || `@${user.username}`}
+                      {user.email}
                     </p>
                     <span className="inline-block mt-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200/60 uppercase">
-                      {user.role === "admin" ? "Super Admin" : "User"}
+                      {user.role === "ADMIN" ? "ADMIN" : "PENGGUNA"}
                     </span>
                   </div>
 
@@ -271,34 +276,27 @@ export function SiteHeader({ activePage }: { activePage: SitePage }) {
                       <span>My Saved Builds &amp; Account</span>
                     </Link>
 
-                    {user.role === "admin" && (
-                      <>
-                        <Link
-                          href="/admin"
-                          onClick={() => setUserDropdownOpen(false)}
-                          className="flex items-center gap-2.5 px-4 py-2 text-blue-600 hover:bg-blue-50 font-bold"
-                        >
-                          <span>Admin Console</span>
-                        </Link>
-                        <Link
-                          href="/shop/tambah"
-                          onClick={() => setUserDropdownOpen(false)}
-                          className="flex items-center gap-2.5 px-4 py-2 text-slate-700 hover:bg-slate-50 font-semibold"
-                        >
-                          <span>+ Add Component (Form)</span>
-                        </Link>
-                      </>
+                    <Link
+                      href="/shop/tambah"
+                      onClick={() => setUserDropdownOpen(false)}
+                      className="flex items-center gap-2.5 px-4 py-2 text-slate-700 hover:bg-slate-50 font-semibold"
+                    >
+                      <span>+ Add Component (Form)</span>
+                    </Link>
+
+                    {user.role === "ADMIN" && (
+                      <Link
+                        href="/admin"
+                        onClick={() => setUserDropdownOpen(false)}
+                        className="flex items-center gap-2.5 px-4 py-2 text-blue-600 hover:bg-blue-50 font-bold"
+                      >
+                        <span>Admin Console</span>
+                      </Link>
                     )}
                   </div>
 
                   <div className="pt-1 border-t border-slate-100">
-                    <Link
-                      href="/api/auth/logout"
-                      onClick={() => setUserDropdownOpen(false)}
-                      className="flex items-center gap-2.5 px-4 py-2 text-red-600 hover:bg-red-50 font-bold"
-                    >
-                      <span>Sign Out</span>
-                    </Link>
+                    <TombolKeluar />
                   </div>
                 </div>
               )}
@@ -364,13 +362,16 @@ export function SiteHeader({ activePage }: { activePage: SitePage }) {
             );
           })}
           {user ? (
-            <Link
-              href="/account"
-              onClick={() => setMenuOpen(false)}
-              className="block px-4 py-2.5 rounded-xl text-sm font-bold text-slate-700 hover:bg-slate-50"
-            >
-              My Account ({user.username})
-            </Link>
+            <div className="space-y-1">
+              <Link
+                href="/account"
+                onClick={() => setMenuOpen(false)}
+                className="block px-4 py-2.5 rounded-xl text-sm font-bold text-slate-700 hover:bg-slate-50"
+              >
+                My Account ({user.name})
+              </Link>
+              <TombolKeluar className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-bold text-red-600 hover:bg-red-50" />
+            </div>
           ) : (
             <Link
               href="/masuk"

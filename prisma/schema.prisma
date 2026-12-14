@@ -19,25 +19,29 @@ enum Kategori {
 }
 
 model Komponen {
-  id         Int       @id @default(autoincrement())
-  nama       String    @unique
+  id         Int      @id @default(autoincrement())
+  nama       String   @unique
   kategori   Kategori
   harga      Int
   deskripsi  String
-  tersedia   Boolean   @default(true)
+  tersedia   Boolean  @default(true)
   gambar     String?
-  dibuatPada DateTime  @default(now())
+  dibuatPada DateTime @default(now())
+  pemilikId  String?
+  pemilik    User?    @relation(fields: [pemilikId], references: [id], onDelete: Cascade)
   ulasan     Ulasan[]
+
+  @@index([pemilikId])
 }
 
 model Ulasan {
-  id         Int       @id @default(autoincrement())
+  id         Int      @id @default(autoincrement())
   nama       String
   nilai      Int
   komentar   String
-  dibuatPada DateTime  @default(now())
+  dibuatPada DateTime @default(now())
   komponenId Int
-  komponen   Komponen  @relation(fields: [komponenId], references: [id], onDelete: Restrict)
+  komponen   Komponen @relation(fields: [komponenId], references: [id], onDelete: Restrict)
 
   @@unique([komponenId, nama])
 }
@@ -63,12 +67,82 @@ model SesiPengguna {
 }
 
 model RakitanTersimpan {
-  id           Int      @id @default(autoincrement())
+  id           Int       @id @default(autoincrement())
   nama         String
   komponenJson String
   totalHarga   Int
   estimasiWatt Int
-  dibuatPada   DateTime @default(now())
-  penggunaId   Int
-  pengguna     Pengguna @relation(fields: [penggunaId], references: [id], onDelete: Cascade)
+  dibuatPada   DateTime  @default(now())
+  penggunaId   Int?
+  pengguna     Pengguna? @relation(fields: [penggunaId], references: [id], onDelete: Cascade)
+  userId       String?
+  user         User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model User {
+  id            String             @id
+  name          String
+  email         String
+  emailVerified Boolean            @default(false)
+  image         String?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  role          String?            @default("PENGGUNA")
+  sessions      Session[]
+  accounts      Account[]
+  komponen      Komponen[]
+  rakitan       RakitanTersimpan[]
+
+  @@unique([email])
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([token])
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
 }

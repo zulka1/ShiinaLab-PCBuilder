@@ -58,17 +58,20 @@ export default function FormMasuk() {
       {mode === "masuk" ? (
         <form action={aksiMasuk} className="space-y-4">
           <div>
-            <label htmlFor="email" className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider">
-              Email or Username
+            <label
+              htmlFor="email"
+              className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider"
+            >
+              Email Address
             </label>
             <input
               id="email"
               name="email"
-              type="text"
-              autoComplete="username"
+              type="email"
+              autoComplete="email"
               required
               defaultValue={status.nilai?.email ? String(status.nilai.email) : ""}
-              placeholder="Enter your email or username"
+              placeholder="name@example.com"
               className={inputClass}
               aria-invalid={!!g?.email}
               aria-describedby="galat-email"
@@ -81,23 +84,27 @@ export default function FormMasuk() {
           </div>
 
           <div>
-            <label htmlFor="kataSandi" className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider">
+            <label
+              htmlFor="password"
+              className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider"
+            >
               Password
             </label>
             <input
-              id="kataSandi"
-              name="kataSandi"
+              id="password"
+              name="password"
               type="password"
               autoComplete="current-password"
               required
+              minLength={8}
               placeholder="Enter your password"
               className={inputClass}
-              aria-invalid={!!g?.kataSandi}
+              aria-invalid={!!g?.password}
               aria-describedby="galat-sandi"
             />
-            {g?.kataSandi && (
+            {g?.password && (
               <p id="galat-sandi" className="mt-1 text-xs text-rose-600 font-medium">
-                {g.kataSandi[0]}
+                {g.password[0]}
               </p>
             )}
           </div>
@@ -115,50 +122,42 @@ export default function FormMasuk() {
       ) : (
         <form action={aksiDaftar} className="space-y-4">
           <div>
-            <label htmlFor="username-daftar" className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider">
-              Username
-            </label>
-            <input
-              id="username-daftar"
-              name="username"
-              type="text"
-              required
-              placeholder="Choose a username"
-              className={inputClass}
-              aria-invalid={!!g?.username}
-            />
-            {g?.username && (
-              <p className="mt-1 text-xs text-rose-600 font-medium">{g.username[0]}</p>
-            )}
-          </div>
-
-          <div>
-            <label htmlFor="namaLengkap" className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider">
+            <label
+              htmlFor="name-daftar"
+              className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider"
+            >
               Full Name
             </label>
             <input
-              id="namaLengkap"
-              name="namaLengkap"
+              id="name-daftar"
+              name="name"
               type="text"
+              autoComplete="name"
               required
+              defaultValue={status.nilai?.name ? String(status.nilai.name) : ""}
               placeholder="Your full name"
               className={inputClass}
-              aria-invalid={!!g?.namaLengkap}
+              aria-invalid={!!g?.name}
             />
-            {g?.namaLengkap && (
-              <p className="mt-1 text-xs text-rose-600 font-medium">{g.namaLengkap[0]}</p>
+            {g?.name && (
+              <p className="mt-1 text-xs text-rose-600 font-medium">{g.name[0]}</p>
             )}
           </div>
 
           <div>
-            <label htmlFor="email-daftar" className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider">
+            <label
+              htmlFor="email-daftar"
+              className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider"
+            >
               Email Address
             </label>
             <input
               id="email-daftar"
               name="email"
               type="email"
+              autoComplete="email"
               required
+              defaultValue={status.nilai?.email ? String(status.nilai.email) : ""}
               placeholder="name@example.com"
               className={inputClass}
               aria-invalid={!!g?.email}
@@ -169,21 +168,26 @@ export default function FormMasuk() {
           </div>
 
           <div>
-            <label htmlFor="kataSandi-daftar" className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider">
+            <label
+              htmlFor="password-daftar"
+              className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider"
+            >
               Password
             </label>
             <input
-              id="kataSandi-daftar"
-              name="kataSandi"
+              id="password-daftar"
+              name="password"
               type="password"
+              autoComplete="new-password"
               required
               minLength={8}
+              maxLength={128}
               placeholder="Create a strong password (min. 8 characters)"
               className={inputClass}
-              aria-invalid={!!g?.kataSandi}
+              aria-invalid={!!g?.password}
             />
-            {g?.kataSandi && (
-              <p className="mt-1 text-xs text-rose-600 font-medium">{g.kataSandi[0]}</p>
+            {g?.password && (
+              <p className="mt-1 text-xs text-rose-600 font-medium">{g.password[0]}</p>
             )}
           </div>
 

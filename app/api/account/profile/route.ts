@@ -1,32 +1,32 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@/generated/prisma/client";
+import { ambilSesi } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
-import { bacaSesi } from "@/lib/sesi";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 export async function GET() {
-  const sesi = await bacaSesi();
-  if (!sesi) {
+  const pengguna = await ambilSesi();
+  if (!pengguna) {
     return NextResponse.json({ error: "Silakan masuk terlebih dahulu." }, { status: 401 });
   }
 
   return NextResponse.json({
     user: {
-      id: sesi.penggunaId,
-      username: sesi.username,
-      fullName: sesi.namaLengkap,
-      email: sesi.email,
-      role: sesi.peran,
+      id: pengguna.id,
+      username: pengguna.email?.split("@")[0] ?? pengguna.id,
+      fullName: pengguna.name ?? null,
+      email: pengguna.email ?? null,
+      role: pengguna.peran,
     },
   });
 }
 
 export async function PATCH(request: Request) {
-  const sesi = await bacaSesi();
-  if (!sesi) {
+  const pengguna = await ambilSesi();
+  if (!pengguna) {
     return NextResponse.json({ error: "Silakan masuk terlebih dahulu." }, { status: 401 });
   }
 
@@ -41,36 +41,28 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Data profil tidak valid." }, { status: 400 });
   }
 
-  const username = typeof body.username === "string" ? body.username.trim() : "";
   const fullName = typeof body.fullName === "string" ? body.fullName.trim() : "";
   const email = typeof body.email === "string" ? body.email.trim() : "";
 
-  if (!/^[a-zA-Z0-9_]{3,24}$/.test(username)) {
-    return NextResponse.json(
-      { error: "Username harus 3-24 karakter: huruf, angka, atau garis bawah." },
-      { status: 400 },
-    );
-  }
-  if (fullName.length > 80) {
-    return NextResponse.json({ error: "Nama maksimal 80 karakter." }, { status: 400 });
+  if (!fullName || fullName.length > 80) {
+    return NextResponse.json({ error: "Nama wajib diisi dan maksimal 80 karakter." }, { status: 400 });
   }
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return NextResponse.json({ error: "Format email tidak valid." }, { status: 400 });
   }
 
   try {
-    await prisma.pengguna.update({
-      where: { id: sesi.penggunaId },
+    await prisma.user.update({
+      where: { id: pengguna.id },
       data: {
-        username,
-        namaLengkap: fullName || null,
+        name: fullName,
         email,
       },
     });
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
       return NextResponse.json(
-        { error: "Username atau email sudah digunakan akun lain." },
+        { error: "Email sudah digunakan akun lain." },
         { status: 409 },
       );
     }

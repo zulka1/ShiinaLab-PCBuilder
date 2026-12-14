@@ -1,6 +1,8 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
+import type { Kategori } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { cakupanKomponen, type Pengguna } from "@/lib/otorisasi";
 
 export async function daftarKomponenPublik() {
   "use cache";
@@ -30,4 +32,53 @@ export async function daftarKomponenPublik() {
     items,
     diambilPada: new Date().toISOString(),
   };
+}
+
+export async function daftarKomponenMilik(p: Pengguna) {
+  return prisma.komponen.findMany({
+    where: cakupanKomponen(p),
+    orderBy: { dibuatPada: "desc" },
+  });
+}
+
+export type DataBuatKomponen = {
+  nama: string;
+  kategori: Kategori;
+  harga: number;
+  deskripsi: string;
+  tersedia?: boolean;
+  gambar?: string | null;
+};
+
+export async function buatKomponenMilik(p: Pengguna, data: DataBuatKomponen) {
+  return prisma.komponen.create({
+    data: {
+      nama: data.nama,
+      kategori: data.kategori,
+      harga: data.harga,
+      deskripsi: data.deskripsi,
+      tersedia: data.tersedia ?? true,
+      gambar: data.gambar ?? null,
+      pemilikId: p.id,
+    },
+  });
+}
+
+export async function hapusKomponenMilik(p: Pengguna, id: number): Promise<boolean> {
+  const cakupan = cakupanKomponen(p);
+  const target = await prisma.komponen.findFirst({
+    where: { id, ...cakupan },
+    select: { id: true },
+  });
+
+  if (!target) return false;
+
+  const hasil = await prisma.$transaction(async (tx) => {
+    await tx.ulasan.deleteMany({ where: { komponenId: id } });
+    return tx.komponen.deleteMany({
+      where: { id, ...cakupan },
+    });
+  });
+
+  return hasil.count > 0;
 }
