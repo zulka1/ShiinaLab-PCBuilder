@@ -1,38 +1,26 @@
-import "server-only";
-import { bacaSesi, NAMA_COOKIE_SESI } from "@/lib/sesi";
+import { betterAuth } from "better-auth";
+import { prismaAdapter } from "better-auth/adapters/prisma";
+import { nextCookies } from "better-auth/next-js";
+import { prisma } from "@/lib/prisma";
 
-export const sessionCookieName = NAMA_COOKIE_SESI;
-
-export type CurrentSession = {
-  sessionId: string;
-  userId: number;
-};
-
-export type AuthenticatedUser = {
-  id: number;
-  username: string;
-  fullName: string | null;
-  email: string;
-  role: string;
-};
-
-export async function getCurrentSession(): Promise<CurrentSession | null> {
-  const sesi = await bacaSesi();
-  if (!sesi) return null;
-  return {
-    sessionId: sesi.id,
-    userId: sesi.penggunaId,
-  };
-}
-
-export async function getCurrentUser(): Promise<AuthenticatedUser | null> {
-  const sesi = await bacaSesi();
-  if (!sesi) return null;
-  return {
-    id: sesi.penggunaId,
-    username: sesi.username,
-    fullName: sesi.namaLengkap,
-    email: sesi.email,
-    role: sesi.peran,
-  };
-}
+export const auth = betterAuth({
+  database: prismaAdapter(prisma, {
+    provider: "postgresql",
+  }),
+  emailAndPassword: {
+    enabled: true,
+    minPasswordLength: 8,
+    maxPasswordLength: 128,
+  },
+  user: {
+    additionalFields: {
+      role: {
+        type: ["PENGGUNA", "ADMIN"],
+        defaultValue: "PENGGUNA",
+        required: false,
+        input: false,
+      },
+    },
+  },
+  plugins: [nextCookies()],
+});

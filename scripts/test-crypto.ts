@@ -76,8 +76,8 @@ try {
     cocok,
     `Plaintext terdekripsi identik 100%. IV: ${terenkripsi.iv.substring(0, 10)}..., Tag: ${terenkripsi.tag.substring(0, 10)}...`
   );
-} catch (e: any) {
-  catat("TC-01", "Enkripsi & Dekripsi Normal", "Fungsional Positif", false, e.message);
+} catch (e: unknown) {
+  catat("TC-01", "Enkripsi & Dekripsi Normal", "Fungsional Positif", false, e instanceof Error ? e.message : String(e));
 }
 
 // Skenario 2: Negative Test - Ciphertext Dimodifikasi (Tampered Ciphertext) Ditolak
@@ -96,7 +96,7 @@ try {
       masterKeyUji,
       "vault"
     );
-  } catch (err: any) {
+  } catch (err: unknown) {
     if (err instanceof AutentikasiGagalError) {
       ditolak = true;
     }
@@ -109,8 +109,8 @@ try {
     ditolak,
     "Ciphertext yang dimanipulasi berhasil ditolak secara fail-closed melempar AutentikasiGagalError."
   );
-} catch (e: any) {
-  catat("TC-02", "Deteksi Modifikasi Ciphertext", "Keamanan Negatif", false, e.message);
+} catch (e: unknown) {
+  catat("TC-02", "Deteksi Modifikasi Ciphertext", "Keamanan Negatif", false, e instanceof Error ? e.message : String(e));
 }
 
 // Skenario 3: Negative Test - Authentication Tag Dimodifikasi Ditolak
@@ -129,7 +129,7 @@ try {
       masterKeyUji,
       "vault"
     );
-  } catch (err: any) {
+  } catch (err: unknown) {
     if (err instanceof AutentikasiGagalError) {
       ditolak = true;
     }
@@ -142,8 +142,8 @@ try {
     ditolak,
     "Auth Tag palsu/rusak ditolak tegas oleh algoritma Galois/Counter Mode tanpa membocorkan plaintext."
   );
-} catch (e: any) {
-  catat("TC-03", "Deteksi Pemalsuan Auth Tag", "Keamanan Negatif", false, e.message);
+} catch (e: unknown) {
+  catat("TC-03", "Deteksi Pemalsuan Auth Tag", "Keamanan Negatif", false, e instanceof Error ? e.message : String(e));
 }
 
 // Skenario 4: Negative Test - Kunci Salah (Wrong Key) Ditolak
@@ -154,7 +154,7 @@ try {
   let ditolak = false;
   try {
     dekripsiAEAD(terenkripsi, wrongKey, "vault");
-  } catch (err: any) {
+  } catch (err: unknown) {
     if (err instanceof AutentikasiGagalError) {
       ditolak = true;
     }
@@ -167,8 +167,8 @@ try {
     ditolak,
     "Upaya dekripsi dengan master key yang salah ditolak seketika pada tahap verifikasi GCM tag."
   );
-} catch (e: any) {
-  catat("TC-04", "Penolakan Kunci yang Salah", "Keamanan Negatif", false, e.message);
+} catch (e: unknown) {
+  catat("TC-04", "Penolakan Kunci yang Salah", "Keamanan Negatif", false, e instanceof Error ? e.message : String(e));
 }
 
 // Skenario 5: Negative Test - AAD (Additional Authenticated Data) Tidak Cocok Ditolak
@@ -183,7 +183,7 @@ try {
       masterKeyUji,
       "vault"
     );
-  } catch (err: any) {
+  } catch (err: unknown) {
     if (err instanceof AutentikasiGagalError) {
       ditolak = true;
     }
@@ -196,8 +196,8 @@ try {
     ditolak,
     "AAD yang tidak cocok menggagalkan proses dekripsi, mencegah serangan perpindahan kepemilikan konteks data."
   );
-} catch (e: any) {
-  catat("TC-05", "Penolakan Perubahan AAD", "Integritas Konteks", false, e.message);
+} catch (e: unknown) {
+  catat("TC-05", "Penolakan Perubahan AAD", "Integritas Konteks", false, e instanceof Error ? e.message : String(e));
 }
 
 // Skenario 6: Security Property - Nonce Uniqueness (CSPRNG Unpredictability)
@@ -218,8 +218,8 @@ try {
     lulus,
     `Enkripsi data yang sama 2x menghasilkan IV dan Ciphertext yang sama sekali berbeda (IV1: ${enc1.iv.substring(0, 8)}, IV2: ${enc2.iv.substring(0, 8)}). Mencegah Nonce-Reuse attack.`
   );
-} catch (e: any) {
-  catat("TC-06", "Jaminan Keunikan Nonce", "Karakteristik Keamanan", false, e.message);
+} catch (e: unknown) {
+  catat("TC-06", "Jaminan Keunikan Nonce", "Karakteristik Keamanan", false, e instanceof Error ? e.message : String(e));
 }
 
 // Ringkasan

@@ -87,6 +87,32 @@ export function problemQueryTidakValid(
   });
 }
 
+export function problemBelumMasuk(
+  detail = "Autentikasi diperlukan untuk mengakses resource ini.",
+  instance?: string,
+): NextResponse {
+  return problemResponse({
+    type: `${PROBLEM_BASE_URI}/unauthorized`,
+    title: "Unauthorized",
+    status: 401,
+    detail,
+    ...(instance ? { instance } : {}),
+  });
+}
+
+export function problemDilarang(
+  detail = "Anda tidak memiliki izin untuk melakukan tindakan ini.",
+  instance?: string,
+): NextResponse {
+  return problemResponse({
+    type: `${PROBLEM_BASE_URI}/forbidden`,
+    title: "Forbidden",
+    status: 403,
+    detail,
+    ...(instance ? { instance } : {}),
+  });
+}
+
 export function problemTidakDitemukan(
   detail: string,
   instance?: string,

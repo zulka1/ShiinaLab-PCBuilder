@@ -6,6 +6,14 @@ vi.mock("next/cache", () => ({
   cacheLife: vi.fn(),
   cacheTag: vi.fn(),
 }));
+vi.mock("@/lib/dal", () => ({
+  ambilSesi: vi.fn().mockResolvedValue({
+    id: "uji-admin",
+    peran: "ADMIN",
+    name: "Admin Utama",
+    email: "admin@contoh.test",
+  }),
+}));
 
 import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";

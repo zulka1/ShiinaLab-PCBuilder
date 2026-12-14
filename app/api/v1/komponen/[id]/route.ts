@@ -2,10 +2,13 @@ import { NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { ambilSesi } from "@/lib/dal";
+import { cakupanKomponen } from "@/lib/otorisasi";
 import { skemaUbahKomponen } from "@/lib/skema";
 import {
   bacaIdParam,
   bacaJsonBody,
+  problemBelumMasuk,
   problemKonflik,
   problemServer,
   problemTidakDitemukan,
@@ -64,6 +67,14 @@ export async function PATCH(request: Request, context: KonteksDetail) {
   const url = new URL(request.url);
   const instance = url.pathname;
 
+  const pengguna = await ambilSesi();
+  if (!pengguna) {
+    return problemBelumMasuk(
+      "Silakan masuk terlebih dahulu untuk mengubah komponen.",
+      instance,
+    );
+  }
+
   const { id: rawId } = await context.params;
   const hasilId = bacaIdParam(rawId, instance);
   if (!hasilId.ok) {
@@ -78,6 +89,18 @@ export async function PATCH(request: Request, context: KonteksDetail) {
   const hasil = skemaUbahKomponen.safeParse(body.data);
   if (!hasil.success) {
     return problemValidasi(hasil.error, { instance });
+  }
+
+  const target = await prisma.komponen.findFirst({
+    where: { id: hasilId.id, ...cakupanKomponen(pengguna) },
+    select: { id: true },
+  });
+
+  if (!target) {
+    return problemTidakDitemukan(
+      `Komponen dengan ID ${hasilId.id} tidak ditemukan.`,
+      instance,
+    );
   }
 
   const dataUpdate: Prisma.KomponenUpdateInput = {};
@@ -136,6 +159,14 @@ export async function DELETE(request: Request, context: KonteksDetail) {
   const url = new URL(request.url);
   const instance = url.pathname;
 
+  const pengguna = await ambilSesi();
+  if (!pengguna) {
+    return problemBelumMasuk(
+      "Silakan masuk terlebih dahulu untuk menghapus komponen.",
+      instance,
+    );
+  }
+
   const { id: rawId } = await context.params;
   const hasilId = bacaIdParam(rawId, instance);
   if (!hasilId.ok) {
@@ -143,8 +174,9 @@ export async function DELETE(request: Request, context: KonteksDetail) {
   }
 
   try {
-    const komponen = await prisma.komponen.findUnique({
-      where: { id: hasilId.id },
+    const cakupan = cakupanKomponen(pengguna);
+    const komponen = await prisma.komponen.findFirst({
+      where: { id: hasilId.id, ...cakupan },
       select: {
         id: true,
         _count: {
@@ -167,9 +199,16 @@ export async function DELETE(request: Request, context: KonteksDetail) {
       );
     }
 
-    await prisma.komponen.delete({
-      where: { id: hasilId.id },
+    const terhapus = await prisma.komponen.deleteMany({
+      where: { id: hasilId.id, ...cakupan },
     });
+
+    if (terhapus.count === 0) {
+      return problemTidakDitemukan(
+        `Komponen dengan ID ${hasilId.id} tidak ditemukan.`,
+        instance,
+      );
+    }
 
     revalidateTag("komponen", "max");
 

@@ -1,19 +1,19 @@
 import { NextResponse } from "next/server";
+import { ambilSesi } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
-import { bacaSesi } from "@/lib/sesi";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 export async function GET() {
-  const sesi = await bacaSesi();
-  if (!sesi) {
+  const pengguna = await ambilSesi();
+  if (!pengguna) {
     return NextResponse.json({ error: "Silakan masuk terlebih dahulu." }, { status: 401 });
   }
 
   const rows = await prisma.rakitanTersimpan.findMany({
-    where: { penggunaId: sesi.penggunaId },
+    where: { userId: pengguna.id },
     orderBy: { dibuatPada: "desc" },
   });
 
@@ -57,8 +57,8 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const sesi = await bacaSesi();
-  if (!sesi) {
+  const pengguna = await ambilSesi();
+  if (!pengguna) {
     return NextResponse.json(
       { error: "Please sign in first to save your PC build to your account." },
       { status: 401 },
@@ -93,7 +93,7 @@ export async function POST(request: Request) {
 
   const created = await prisma.rakitanTersimpan.create({
     data: {
-      penggunaId: sesi.penggunaId,
+      userId: pengguna.id,
       nama: name,
       komponenJson: JSON.stringify(componentsToStore),
       totalHarga: totalPrice,
@@ -108,7 +108,9 @@ export async function POST(request: Request) {
         id: created.id,
         nama: created.nama,
         name: created.nama,
-        komponen: Array.isArray(componentsToStore) ? componentsToStore : Object.entries(componentsToStore as Record<string, string>).map(([k, v]) => `${k}: ${v}`),
+        komponen: Array.isArray(componentsToStore)
+          ? componentsToStore
+          : Object.entries(componentsToStore as Record<string, string>).map(([k, v]) => `${k}: ${v}`),
         total: created.totalHarga,
         totalPrice: created.totalHarga,
         watt: created.estimasiWatt,
@@ -122,8 +124,8 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const sesi = await bacaSesi();
-  if (!sesi) {
+  const pengguna = await ambilSesi();
+  if (!pengguna) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -134,7 +136,7 @@ export async function DELETE(request: Request) {
   }
 
   await prisma.rakitanTersimpan.deleteMany({
-    where: { id, penggunaId: sesi.penggunaId },
+    where: { id, userId: pengguna.id },
   });
 
   return NextResponse.json({ message: "Build deleted." });

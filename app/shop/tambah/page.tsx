@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import FormKomponen from "@/app/components/FormKomponen";
 import { SiteFooter, SiteHeader } from "@/app/components/SiteNavigation";
-import { bacaSesi } from "@/lib/sesi";
+import { sesiWajib } from "@/lib/dal";
 import { keluar } from "@/app/masuk/actions";
 
 export const metadata: Metadata = {
@@ -15,8 +14,7 @@ export const metadata: Metadata = {
 export const instant = false;
 
 async function KontenTambahKomponen() {
-  const sesi = await bacaSesi();
-  if (!sesi) redirect("/masuk");
+  const pengguna = await sesiWajib();
 
   return (
     <div className="rounded-3xl border border-slate-200/90 bg-white p-7 sm:p-9 shadow-xs space-y-6">
@@ -29,7 +27,7 @@ async function KontenTambahKomponen() {
             Tambah Komponen Baru
           </h1>
           <p className="mt-1 text-xs text-slate-500">
-            Masuk sebagai: <strong className="text-slate-900">{sesi.email || sesi.username}</strong> ({sesi.peran})
+            Masuk sebagai: <strong className="text-slate-900">{pengguna.email || pengguna.name}</strong> ({pengguna.peran})
           </p>
         </div>
         <form action={keluar}>

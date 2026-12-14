@@ -37,7 +37,7 @@ Pada **Milestone 2 (`v0.2`)**, ShiinaLab telah berevolusi dari prototipe antarmu
 - **Bahasa Pemrograman:** TypeScript 5
 - **Database & ORM:** PostgreSQL 18, Prisma ORM 7
 - **Validasi Data:** Zod
-- **Keamanan & Autentikasi:** Argon2id (Password Hashing), Secure HttpOnly Cookie Sessions, CSPRNG Web Crypto API
+- **Keamanan & Autentikasi:** Better Auth (`better-auth@1.7.30`, sesi database HttpOnly & hash `scrypt`), RBAC + Data Access Layer (DAL), Argon2id, CSPRNG Web Crypto API
 
 ---
 

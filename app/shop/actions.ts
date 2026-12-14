@@ -6,7 +6,9 @@ import { redirect } from "next/navigation";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { skemaKomponen } from "@/lib/skema";
-import { bacaSesi } from "@/lib/sesi";
+import { ambilSesi } from "@/lib/dal";
+import { boleh, cakupanKomponen } from "@/lib/otorisasi";
+import { buatKomponenMilik, hapusKomponenMilik } from "@/lib/layanan/komponen";
 import { inferProductAttributes } from "@/app/data/mock-products";
 import type { StatusForm } from "@/lib/status-form";
 
@@ -14,8 +16,12 @@ export async function simpanKomponen(
   _sebelumnya: StatusForm,
   formData: FormData,
 ): Promise<StatusForm> {
-  if (!(await bacaSesi())) {
+  const pengguna = await ambilSesi();
+  if (!pengguna) {
     return { pesan: "Sesi berakhir. Silakan masuk kembali." };
+  }
+  if (!boleh(pengguna, "komponen:buat")) {
+    return { pesan: "Anda tidak memiliki izin untuk menambah komponen." };
   }
 
   const mentah = Object.fromEntries(formData);
@@ -53,16 +59,13 @@ export async function simpanKomponen(
 
   let itemBaru: { id: number };
   try {
-    itemBaru = await prisma.komponen.create({
-      data: {
-        nama: hasil.data.nama,
-        kategori: hasil.data.kategori,
-        harga: hasil.data.harga,
-        deskripsi: hasil.data.deskripsi,
-        tersedia: hasil.data.tersedia,
-        gambar: gambarInput || inferred.image,
-      },
-      select: { id: true },
+    itemBaru = await buatKomponenMilik(pengguna, {
+      nama: hasil.data.nama,
+      kategori: hasil.data.kategori,
+      harga: hasil.data.harga,
+      deskripsi: hasil.data.deskripsi,
+      tersedia: hasil.data.tersedia,
+      gambar: gambarInput || inferred.image,
     });
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
@@ -89,6 +92,11 @@ export async function ubahKomponen(
   _sebelumnya: StatusForm,
   formData: FormData,
 ): Promise<StatusForm> {
+  const pengguna = await ambilSesi();
+  if (!pengguna) {
+    return { pesan: "Silakan masuk terlebih dahulu." };
+  }
+
   const hasil = skemaKomponen.safeParse(Object.fromEntries(formData));
 
   if (!hasil.success) {
@@ -96,6 +104,14 @@ export async function ubahKomponen(
       galat: z.flattenError(hasil.error).fieldErrors,
       pesan: "Periksa kembali isian formulir.",
     };
+  }
+
+  const target = await prisma.komponen.findFirst({
+    where: { id, ...cakupanKomponen(pengguna) },
+    select: { id: true },
+  });
+  if (!target) {
+    return { pesan: "Item tidak ditemukan." };
   }
 
   await prisma.komponen.update({
@@ -115,14 +131,16 @@ export async function ubahKomponen(
 }
 
 export async function hapusKomponen(id: number) {
-  // MODUL 7 PERBAIKAN:
-  // Transaksi atomik: ulasan ikut terhapus bersama komponennya
-  await prisma.$transaction([
-    prisma.ulasan.deleteMany({ where: { komponenId: id } }),
-    prisma.komponen.delete({ where: { id } }),
-  ]);
+  const pengguna = await ambilSesi();
+  if (!pengguna) {
+    redirect("/masuk");
+  }
 
-  // redirect() dipindah ke luar try/catch karena melempar galat internal NEXT_REDIRECT
+  const terhapus = await hapusKomponenMilik(pengguna, id);
+  if (!terhapus) {
+    redirect("/shop");
+  }
+
   revalidatePath("/shop");
   revalidatePath("/admin");
   redirect("/shop");

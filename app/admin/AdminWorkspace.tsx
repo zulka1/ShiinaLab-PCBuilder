@@ -2,9 +2,10 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useCallback, useState, useTransition } from "react";
 import { formatRupiah, imagePresets, type ProductCategory } from "../data/mock-products";
-import { editKomponenAdmin, hapusKomponenAdmin, tambahKomponenAdmin, toggleStokKomponen } from "./actions";
+import { editKomponenAdmin, tambahKomponenAdmin, toggleStokKomponen } from "./actions";
+import FormHapusKomponen from "./form-hapus-komponen";
 
 type ComponentItem = {
   id: number;
@@ -64,20 +65,15 @@ export function AdminWorkspace({
     });
   };
 
-  const handleDelete = (id: number, name: string) => {
-    if (!confirm(`Are you sure you want to permanently delete "${name}" from PostgreSQL?`)) return;
+  const handleDeleted = useCallback((id: number, name: string) => {
+    setComponents((prev) => prev.filter((c) => c.id !== id));
+    setSuccessNotice(`Component "${name}" removed from database.`);
+    setTimeout(() => setSuccessNotice(null), 3000);
+  }, []);
 
-    startTransition(async () => {
-      setComponents((prev) => prev.filter((c) => c.id !== id));
-      const res = await hapusKomponenAdmin(id);
-      if (res.error) {
-        setErrorNotice(res.error);
-      } else {
-        setSuccessNotice(`Component "${name}" removed from database.`);
-        setTimeout(() => setSuccessNotice(null), 3000);
-      }
-    });
-  };
+  const handleDeleteError = useCallback((pesan: string) => {
+    setErrorNotice(pesan);
+  }, []);
 
   const handleStartEdit = (item: ComponentItem) => {
     setEditingComponent(item);
@@ -394,14 +390,12 @@ export function AdminWorkspace({
                       >
                         ↗
                       </Link>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(item.id, item.nama)}
-                        className="p-1.5 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition"
-                        title="Delete from PostgreSQL"
-                      >
-                        🗑️
-                      </button>
+                      <FormHapusKomponen
+                        id={item.id}
+                        nama={item.nama}
+                        onDeleted={(deletedId) => handleDeleted(deletedId, item.nama)}
+                        onError={handleDeleteError}
+                      />
                     </div>
                   </td>
                 </tr>
