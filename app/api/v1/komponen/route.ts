@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { cariKomponen } from "@/lib/layanan/komponen";
 import {
   skemaBuatKomponen,
   skemaQueryKomponen,
@@ -70,10 +71,24 @@ export async function GET(request: Request) {
   }
 
   if (q !== undefined && q.length > 0) {
-    where.OR = [
-      { nama: { contains: q, mode: "insensitive" } },
-      { deskripsi: { contains: q, mode: "insensitive" } },
-    ];
+    try {
+      const hasilCari = await cariKomponen(q);
+      return NextResponse.json(
+        {
+          data: hasilCari,
+          meta: {
+            halaman: 1,
+            batas: 50,
+            total: hasilCari.length,
+            totalHalaman: hasilCari.length === 0 ? 0 : 1,
+          },
+        },
+        { status: 200 },
+      );
+    } catch (error) {
+      console.error("GET /api/v1/komponen?q= error:", error);
+      return problemServer("Gagal mencari komponen dari basis data.", instance);
+    }
   }
 
   if (hargaMin !== undefined || hargaMax !== undefined) {
