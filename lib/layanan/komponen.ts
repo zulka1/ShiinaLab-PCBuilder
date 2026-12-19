@@ -34,6 +34,31 @@ export async function daftarKomponenPublik() {
   };
 }
 
+export async function cariKomponen(q: string) {
+  const kataKunci = q.trim().slice(0, 50);
+  return prisma.komponen.findMany({
+    where: {
+      tersedia: true,
+      OR: [
+        { nama: { contains: kataKunci, mode: "insensitive" } },
+        { deskripsi: { contains: kataKunci, mode: "insensitive" } },
+      ],
+    },
+    select: {
+      id: true,
+      nama: true,
+      kategori: true,
+      harga: true,
+      deskripsi: true,
+      tersedia: true,
+      gambar: true,
+      dibuatPada: true,
+    },
+    orderBy: { dibuatPada: "desc" },
+    take: 50,
+  });
+}
+
 export async function daftarKomponenMilik(p: Pengguna) {
   return prisma.komponen.findMany({
     where: cakupanKomponen(p),

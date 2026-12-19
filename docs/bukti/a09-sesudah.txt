@@ -1,0 +1,6 @@
+{"waktu":"2026-12-17T17:17:34.404Z","jenis":"login_gagal","email":"b***@contoh.test","rute":"/sign-in/email"}
+{"waktu":"2026-12-17T17:17:34.677Z","jenis":"login_gagal","email":"b***@contoh.test","rute":"/sign-in/email"}
+{"waktu":"2026-12-17T17:17:34.891Z","jenis":"login_gagal","email":"b***@contoh.test","rute":"/sign-in/email"}
+{"waktu":"2026-12-17T17:17:35.093Z","jenis":"login_gagal","email":"b***@contoh.test","rute":"/sign-in/email"}
+{"waktu":"2026-12-17T17:17:35.307Z","jenis":"login_gagal","email":"b***@contoh.test","rute":"/sign-in/email"}
+{"waktu":"2026-12-17T17:17:38.771Z","jenis":"akses_ditolak","userId":"jAszt6BZZIcNghQPpyrC4pYHs0fkhQ8V","itemId":47,"rute":"PATCH /api/v1/komponen/[id]"}

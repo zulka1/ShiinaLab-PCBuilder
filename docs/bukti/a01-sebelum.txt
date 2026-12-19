@@ -1,0 +1,9 @@
+﻿HTTP/1.1 200 OK
+vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch
+content-type: application/json
+Date: Tue, 15 Dec 2026 09:20:29 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Transfer-Encoding: chunked
+
+{"data":{"id":47,"nama":"DIUBAH OLEH BUDI (IDOR)","kategori":"Motherboard","harga":4500000,"deskripsi":"Motherboard AM5 DDR5 milik Ani untuk pengujian Modul 11.","tersedia":true,"gambar":null,"dibuatPada":"2026-12-15T16:07:50.488Z"}}

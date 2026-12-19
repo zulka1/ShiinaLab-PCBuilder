@@ -152,7 +152,7 @@ export const skemaBuatKomponen = z.object({
 export type MasukanBuatKomponenApi = z.infer<typeof skemaBuatKomponen>;
 
 export const skemaUbahKomponen = z
-  .object({
+  .strictObject({
     nama: skemaKomponen.shape.nama.optional(),
     kategori: z
       .enum(kategoriKomponen, {
@@ -221,7 +221,7 @@ export const skemaQueryKomponen = z
     q: z
       .string()
       .trim()
-      .max(100, "Kata kunci pencarian maksimal 100 karakter")
+      .max(50, "Kata kunci pencarian maksimal 50 karakter")
       .optional(),
     hargaMin: skemaBilanganQuery("Parameter hargaMin harus berupa bilangan bulat >= 0").optional(),
     hargaMax: skemaBilanganQuery("Parameter hargaMax harus berupa bilangan bulat >= 0").optional(),

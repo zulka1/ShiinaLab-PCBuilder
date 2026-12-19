@@ -3,6 +3,7 @@ import { revalidateTag } from "next/cache";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ambilSesi } from "@/lib/dal";
+import { catatKejadian } from "@/lib/log-keamanan";
 import { cakupanKomponen } from "@/lib/otorisasi";
 import { skemaUbahKomponen } from "@/lib/skema";
 import {
@@ -91,17 +92,7 @@ export async function PATCH(request: Request, context: KonteksDetail) {
     return problemValidasi(hasil.error, { instance });
   }
 
-  const target = await prisma.komponen.findFirst({
-    where: { id: hasilId.id, ...cakupanKomponen(pengguna) },
-    select: { id: true },
-  });
-
-  if (!target) {
-    return problemTidakDitemukan(
-      `Komponen dengan ID ${hasilId.id} tidak ditemukan.`,
-      instance,
-    );
-  }
+  const cakupan = pengguna.peran === "ADMIN" ? {} : { pemilikId: pengguna.id };
 
   const dataUpdate: Prisma.KomponenUpdateInput = {};
   if (hasil.data.nama !== undefined) dataUpdate.nama = hasil.data.nama;
@@ -114,9 +105,25 @@ export async function PATCH(request: Request, context: KonteksDetail) {
   }
 
   try {
-    const diperbarui = await prisma.komponen.update({
-      where: { id: hasilId.id },
+    const hasilUpdate = await prisma.komponen.updateMany({
+      where: { id: hasilId.id, ...cakupan },
       data: dataUpdate,
+    });
+
+    if (hasilUpdate.count === 0) {
+      catatKejadian("akses_ditolak", {
+        userId: pengguna.id,
+        itemId: hasilId.id,
+        rute: "PATCH /api/v1/komponen/[id]",
+      });
+      return problemTidakDitemukan(
+        `Komponen dengan ID ${hasilId.id} tidak ditemukan.`,
+        instance,
+      );
+    }
+
+    const diperbarui = await prisma.komponen.findUnique({
+      where: { id: hasilId.id },
       select: kolomKomponenApi,
     });
 

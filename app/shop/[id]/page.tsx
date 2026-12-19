@@ -165,8 +165,8 @@ export default async function ProductDetailPage({
               </span>
             </div>
 
-            {/* DESCRIPTION */}
-            <p className="text-sm text-slate-600 leading-relaxed">
+            {/* DESCRIPTION — AMAN: React meng-escape teks; baris baru diatur oleh CSS */}
+            <p className="text-sm whitespace-pre-line text-slate-600 leading-relaxed">
               {item.deskripsi}
             </p>
 

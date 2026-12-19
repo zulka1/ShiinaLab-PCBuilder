@@ -1,0 +1,9 @@
+﻿HTTP/1.1 404 Not Found
+vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch
+content-type: application/problem+json
+Date: Tue, 15 Dec 2026 09:22:18 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Transfer-Encoding: chunked
+
+{"type":"https://shiinalab.local/problems/not-found","title":"Resource Tidak Ditemukan","status":404,"detail":"Komponen dengan ID 47 tidak ditemukan.","instance":"/api/v1/komponen/47"}
