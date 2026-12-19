@@ -4,7 +4,7 @@
 # ==============================================================================
 
 # Tahap 1: Base Alpine Image yang Ringan dan Bersih
-FROM node:20-alpine AS base
+FROM node:22-alpine AS base
 RUN apk add --no-cache libc6-compat
 WORKDIR /app
 
@@ -29,7 +29,7 @@ ENV NODE_ENV=production
 RUN npm run build
 
 # Tahap 4: Production Runner (Hardened & Non-Root)
-FROM node:20-alpine AS runner
+FROM node:22-alpine AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production

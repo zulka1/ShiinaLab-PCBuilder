@@ -4,13 +4,14 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
     "db:test": "dotenv -e .env.test -- prisma migrate deploy",
     "test:crypto": "tsx scripts/test-crypto.ts",
+    "pretest": "prisma generate",
     "test": "vitest",
-    "test:run": "vitest run"
+    "test:run": "prisma generate && vitest run"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
@@ -29,7 +30,7 @@
   "devDependencies": {
     "@tailwindcss/turbopack": "^4",
     "@types/better-sqlite3": "^9.6.0",
-    "@types/node": "^20",
+    "@types/node": "^22",
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
