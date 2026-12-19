@@ -6,12 +6,17 @@ vi.mock("next/cache", () => ({
   cacheLife: vi.fn(),
   cacheTag: vi.fn(),
 }));
+vi.mock("@/lib/dal", () => ({
+  ambilSesi: vi.fn(),
+}));
 
 import { revalidateTag } from "next/cache";
+import { ambilSesi } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 import { GET, POST } from "@/app/api/v1/komponen/route";
 
 const BASE_URL = "http://localhost:3000/api/v1/komponen";
+const TEST_USER_ID = "u-vitest-komponen";
 
 describe("Route Handler /api/v1/komponen", () => {
   beforeEach(async () => {
@@ -20,6 +25,24 @@ describe("Route Handler /api/v1/komponen", () => {
 
     await prisma.ulasan.deleteMany();
     await prisma.komponen.deleteMany();
+    await prisma.user.deleteMany({ where: { id: TEST_USER_ID } });
+
+    await prisma.user.create({
+      data: {
+        id: TEST_USER_ID,
+        name: "Pengguna Uji Komponen",
+        email: "komponen-uji@contoh.local",
+        emailVerified: true,
+        role: "PENGGUNA",
+      },
+    });
+
+    vi.mocked(ambilSesi).mockResolvedValue({
+      id: TEST_USER_ID,
+      name: "Pengguna Uji Komponen",
+      email: "komponen-uji@contoh.local",
+      peran: "PENGGUNA",
+    });
 
     await prisma.komponen.create({
       data: {
@@ -29,6 +52,7 @@ describe("Route Handler /api/v1/komponen", () => {
         deskripsi: "Prosesor 6-core AM5 sintetis untuk pengujian otomatis Modul 9.",
         tersedia: true,
         gambar: null,
+        pemilikId: TEST_USER_ID,
       },
     });
   });
@@ -87,6 +111,30 @@ describe("Route Handler /api/v1/komponen", () => {
     expect(res.headers.get("location")).toBe(`/api/v1/komponen/${json.data.id}`);
     expect(json.data.nama).toBe(payload.nama);
     expect(revalidateTag).toHaveBeenCalledWith("komponen", "max");
+
+    const tersimpan = await prisma.komponen.findUnique({ where: { id: json.data.id } });
+    expect(tersimpan?.pemilikId).toBe(TEST_USER_ID);
+  });
+
+  it("POST /api/v1/komponen tanpa sesi mengembalikan 401 application/problem+json", async () => {
+    vi.mocked(ambilSesi).mockResolvedValueOnce(null);
+
+    const res = await POST(
+      new Request(BASE_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nama: "Komponen Tanpa Sesi",
+          kategori: "Processor",
+          harga: 3000000,
+          deskripsi: "Seharusnya ditolak 401 karena belum login.",
+        }),
+      }),
+    );
+
+    expect(res.status).toBe(401);
+    expect(res.headers.get("content-type")).toContain("application/problem+json");
+    expect(revalidateTag).not.toHaveBeenCalled();
   });
 
   it.each([

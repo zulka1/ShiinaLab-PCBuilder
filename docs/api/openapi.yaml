@@ -315,8 +315,9 @@ paths:
         - Rakitan
       summary: Tandatangani Manifest Rakitan PC dengan Ed25519
       description: >
-        Menghitung total harga di sisi server dan menandatangani manifest rakitan PC
-        secara kriptografis menggunakan algoritma Ed25519 (RFC 8032).
+        Memerlukan sesi login aktif. Mengambil harga asli komponen dari PostgreSQL,
+        mengikat pemilikId dari sesi, dan menandatangani manifest rakitan PC
+        menggunakan Ed25519 melalui registry PengelolaKunciEd25519.
       operationId: tandatanganiRakitan
       requestBody:
         required: true
@@ -324,34 +325,25 @@ paths:
           application/json:
             schema:
               type: object
-              required: [judul, items]
+              required: [judul, komponenIds]
               properties:
                 judul:
                   type: string
                   example: PC Workstation AI ShiinaLab
-                pemilikId:
-                  type: string
-                  example: user-sintetis-01
-                items:
+                komponenIds:
                   type: array
                   minItems: 1
                   items:
-                    type: object
-                    required: [komponenId, nama, kategori, harga]
-                    properties:
-                      komponenId:
-                        type: integer
-                      nama:
-                        type: string
-                      kategori:
-                        type: string
-                      harga:
-                        type: integer
+                    type: integer
       responses:
         "200":
-          description: Manifest berhasil ditandatangani.
+          description: Manifest berhasil ditandatangani (beserta sidik jari SHA-256 kunci publik).
         "400":
           $ref: "#/components/responses/BadRequestProblem"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
         "422":
           $ref: "#/components/responses/ValidationProblem"
 
@@ -361,7 +353,8 @@ paths:
         - Rakitan
       summary: Verifikasi tanda tangan digital Ed25519 pada Manifest Rakitan PC
       description: >
-        Memverifikasi integritas dan keaslian paket manifest secara fail-closed.
+        Memverifikasi integritas dan keaslian paket manifest secara fail-closed
+        terhadap registry kunci publik server berdasarkan keyId (tidak menerima publicKeyPem dari klien).
       operationId: verifikasiRakitan
       requestBody:
         required: true
@@ -378,8 +371,6 @@ paths:
                   type: string
                 tandaTanganBase64:
                   type: string
-                publicKeyPem:
-                  type: string
                 manifest:
                   type: object
       responses:
@@ -393,6 +384,10 @@ paths:
                   valid:
                     type: boolean
                   keyId:
+                    type: string
+                  statusKunci:
+                    type: string
+                  sidikJariKunciPublik:
                     type: string
                   alasan:
                     type: string

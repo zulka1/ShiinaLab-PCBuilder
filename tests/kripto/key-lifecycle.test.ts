@@ -66,4 +66,24 @@ describe("Eksperimen Pekan 11 — Siklus Hidup & Manajemen Kunci Ed25519", () =>
     mgr.rotasiKunci("shiina-unik-1");
     expect(() => mgr.rotasiKunci("shiina-unik-1")).toThrow();
   });
+
+  it("Bukti Manfaat Fitur (Sebelum vs Sesudah): pencabutan + rotasi menolak kunci kompromi tanpa menghentikan layanan", () => {
+    const mgr = new PengelolaKunciEd25519();
+    mgr.rotasiKunci("shiina-before-v1");
+    const infoLama = mgr.ambilInfoKunciPublik("shiina-before-v1");
+    const paketKompromi = mgr.tandatanganiDenganAktif(contohManifest);
+
+    // Sebelum pencabutan: manifest masih diterima
+    expect(mgr.verifikasiDenganRegistry(paketKompromi).valid).toBe(true);
+
+    // Sesudah insiden: cabut kunci lama & rotasi ke kunci baru
+    mgr.cabutKunci("shiina-before-v1", "Indikasi kompromi");
+    mgr.rotasiKunci("shiina-after-v2");
+    const infoBaru = mgr.ambilInfoKunciPublik("shiina-after-v2");
+    const paketBaru = mgr.tandatanganiDenganAktif(contohManifest);
+
+    expect(mgr.verifikasiDenganRegistry(paketKompromi).valid).toBe(false);
+    expect(mgr.verifikasiDenganRegistry(paketBaru).valid).toBe(true);
+    expect(infoBaru?.sidikJariSha256).not.toBe(infoLama?.sidikJariSha256);
+  });
 });

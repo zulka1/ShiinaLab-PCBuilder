@@ -118,6 +118,87 @@ export function BuilderWorkspace({
   const [passphrase, setPassphrase] = useState("");
   const [saveStatus, setSaveStatus] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [signedQuote, setSignedQuote] = useState<{
+    data: {
+      algoritma: "ed25519";
+      keyId: string;
+      tandaTanganBase64: string;
+      manifest: {
+        versi: "1.0";
+        judul: string;
+        pemilikId: string;
+        mataUang: "IDR";
+        totalHarga: number;
+        dibuatPada: string;
+        items: Array<{ komponenId: number; nama: string; kategori: string; harga: number }>;
+      };
+    };
+    sidikJariKunciPublik: string | null;
+  } | null>(null);
+  const [quoteStatus, setQuoteStatus] = useState<string | null>(null);
+  const [isSigningQuote, setIsSigningQuote] = useState(false);
+
+  async function handleSignQuote() {
+    setIsSigningQuote(true);
+    setQuoteStatus(null);
+    try {
+      const komponenIds = Object.values(selectedProducts)
+        .filter((p): p is Product => Boolean(p))
+        .map((p) => Number(p.id))
+        .filter((id) => Number.isInteger(id) && id > 0);
+
+      if (komponenIds.length === 0) {
+        setQuoteStatus("Pilih minimal satu komponen dari katalog database untuk menandatangani kuotasi.");
+        return;
+      }
+
+      const res = await fetch("/api/v1/rakitan/tanda-tangan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          judul: buildName.trim() || "Kuotasi Rakitan ShiinaLab",
+          komponenIds,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setQuoteStatus(json.detail || `Gagal menerbitkan kuotasi (HTTP ${res.status}).`);
+        return;
+      }
+      setSignedQuote(json);
+      setQuoteStatus(`Kuotasi ditandatangani (Ed25519 · ${json.data.keyId}).`);
+    } catch {
+      setQuoteStatus("Gagal menghubungi endpoint penandatanganan.");
+    } finally {
+      setIsSigningQuote(false);
+    }
+  }
+
+  async function handleVerifyQuote() {
+    if (!signedQuote) return;
+    setIsSigningQuote(true);
+    try {
+      const res = await fetch("/api/v1/rakitan/verifikasi", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(signedQuote.data),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setQuoteStatus(json.detail || `Verifikasi gagal (HTTP ${res.status}).`);
+        return;
+      }
+      setQuoteStatus(
+        json.valid
+          ? `Terverifikasi SAH (${json.keyId} · ${json.statusKunci})`
+          : `DITOLAK: ${json.alasan}`,
+      );
+    } catch {
+      setQuoteStatus("Gagal menghubungi endpoint verifikasi.");
+    } finally {
+      setIsSigningQuote(false);
+    }
+  }
 
   const selectedProducts = useMemo(() => {
     const map: Partial<Record<ProductCategory, Product>> = {};
@@ -549,6 +630,44 @@ export function BuilderWorkspace({
               >
                 Order Build / Save Blueprint
               </button>
+
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                    Kuotasi Bertanda Tangan (Ed25519)
+                  </span>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={isSigningQuote}
+                    onClick={handleSignQuote}
+                    className="flex-1 py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-bold transition"
+                  >
+                    {isSigningQuote ? "Memproses..." : "Terbitkan Kuotasi"}
+                  </button>
+                  {signedQuote && (
+                    <button
+                      type="button"
+                      disabled={isSigningQuote}
+                      onClick={handleVerifyQuote}
+                      className="py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold transition"
+                    >
+                      Verifikasi
+                    </button>
+                  )}
+                </div>
+                {quoteStatus && (
+                  <p className="text-[11px] font-medium text-slate-700 break-words">
+                    {quoteStatus}
+                  </p>
+                )}
+                {signedQuote?.sidikJariKunciPublik && (
+                  <p className="text-[10px] font-mono text-slate-500 break-all">
+                    Fingerprint: {signedQuote.sidikJariKunciPublik.slice(0, 39)}...
+                  </p>
+                )}
+              </div>
 
               <div className="flex items-center justify-center gap-3 pt-1">
                 <button

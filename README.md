@@ -50,7 +50,7 @@ shiinalab-pcbuilder/
 │   │       ├── kurs/                   # GET /api/v1/kurs (Frankfurter API)
 │   │       ├── pengguna/               # GET /api/v1/pengguna (khusus ADMIN)
 │   │       └── rakitan/                # POST /tanda-tangan & /verifikasi (Ed25519)
-│   ├── aksi/                           # Server Actions terproteksi sesi & kepemilikan
+│   ├── admin/actions.ts, shop/actions.ts # Server Actions terproteksi sesi & kepemilikan
 │   ├── admin/, builder/, shop/, masuk/ # Antarmuka utama ShiinaLab PC Builder
 ├── lib/
 │   ├── api-problem.ts                  # Helper RFC 9457 Problem Details
@@ -97,7 +97,7 @@ Aplikasi berjalan di `http://localhost:3000`.
 
 ### 4. Pengujian Otomatis & Pemeriksaan Build
 ```bash
-npm run test:run                                   # 9 file uji Vitest (43/43 lulus)
+npm run test:run                                   # 9 file uji Vitest (47/47 lulus)
 npx tsx scripts/latihan-pekan9-ed25519.ts          # Verifikasi tanda tangan digital Ed25519
 npx tsx security/detection/simulasi-deteksi.ts     # Simulasi 3 aturan deteksi keamanan KKS
 npx tsc --noEmit                                   # Pemeriksaan tipe TypeScript

@@ -152,3 +152,16 @@ export function verifikasiManifest(
     return false;
   }
 }
+
+
+/**
+ * Menghitung sidik jari (fingerprint) SHA-256 dari kunci publik SPKI PEM
+ * agar klien/verifikator dapat memverifikasi keaslian kunci publik secara out-of-band.
+ */
+export function hitungSidikJariKunciPublik(publicKeyPem: string): string {
+  const der = crypto
+    .createPublicKey(publicKeyPem)
+    .export({ type: "spki", format: "der" });
+  const hash = crypto.createHash("sha256").update(der).digest("hex");
+  return `sha256:${hash}`;
+}

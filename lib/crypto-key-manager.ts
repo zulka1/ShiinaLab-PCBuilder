@@ -1,5 +1,6 @@
 import {
   bangkitkanPasanganKunciEd25519,
+  hitungSidikJariKunciPublik,
   tandatanganiManifest,
   verifikasiManifest,
   PubKeyError,
@@ -123,9 +124,54 @@ export class PengelolaKunciEd25519 {
     }
   }
 
+  public muatKunciEksternal(
+    keyId: string,
+    publicKeyPem: string,
+    privateKeyPem: string
+  ): { keyId: string; publicKeyPem: string; sidikJariSha256: string } {
+    if (this.registry.has(keyId)) {
+      throw new PubKeyError(`keyId '${keyId}' sudah terdaftar.`);
+    }
+    const sekarang = new Date().toISOString();
+    const entri: EntriKunci = {
+      keyId,
+      status: "ACTIVE",
+      publicKeyPem,
+      privateKeyBuffer: Buffer.from(privateKeyPem, "utf-8"),
+      dibuatPada: sekarang,
+      diubahPada: sekarang,
+    };
+    this.registry.set(keyId, entri);
+    this.activeKeyId = keyId;
+    return {
+      keyId,
+      publicKeyPem,
+      sidikJariSha256: hitungSidikJariKunciPublik(publicKeyPem),
+    };
+  }
+
+  public ambilInfoKunciPublik(keyId?: string): {
+    keyId: string;
+    status: StatusKunci;
+    publicKeyPem: string;
+    sidikJariSha256: string;
+  } | null {
+    const targetId = keyId ?? this.activeKeyId;
+    if (!targetId) return null;
+    const entri = this.registry.get(targetId);
+    if (!entri || !entri.publicKeyPem) return null;
+    return {
+      keyId: entri.keyId,
+      status: entri.status,
+      publicKeyPem: entri.publicKeyPem,
+      sidikJariSha256: hitungSidikJariKunciPublik(entri.publicKeyPem),
+    };
+  }
+
   public daftarMetadataKunci(): Array<{
     keyId: string;
     status: StatusKunci;
+    sidikJariSha256: string | null;
     dibuatPada: string;
     diubahPada: string;
     alasanPencabutan?: string;
@@ -133,6 +179,7 @@ export class PengelolaKunciEd25519 {
     return Array.from(this.registry.values()).map((e) => ({
       keyId: e.keyId,
       status: e.status,
+      sidikJariSha256: e.publicKeyPem ? hitungSidikJariKunciPublik(e.publicKeyPem) : null,
       dibuatPada: e.dibuatPada,
       diubahPada: e.diubahPada,
       ...(e.alasanPencabutan ? { alasanPencabutan: e.alasanPencabutan } : {}),

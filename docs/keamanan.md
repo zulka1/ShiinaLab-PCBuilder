@@ -33,8 +33,26 @@ Dokumen ini merangkum arsitektur autentikasi, matriks kontrol akses berbasis per
 | **A07** Authentication Failures | Tebakan kata sandi berulang (*brute force*) pada `/api/auth/sign-in/email` tidak dibatasi | Better Auth `rateLimit.enabled: true` (`customRules["/sign-in/email"]`: 5 permintaan / 60 detik) + pesan galat seragam | `docs/bukti/a07-sebelum.txt` (8× `401`) | `docs/bukti/a07-sesudah.txt` (5× `401`, 3× `429`, header `x-retry-after: 60`) |
 | **A09** Security Logging Failures | Kegagalan login dan penolakan akses IDOR tidak meninggalkan jejak audit terstruktur | `catatKejadian()` satu baris JSON di `lib/log-keamanan.ts` + `samarkanEmail()` + `hooks.after` di `lib/auth.ts` | Tidak ada log kejadian | `docs/bukti/a09-sesudah.txt` (5 `login_gagal` tersamar + 1 `akses_ditolak`) |
 
-## 4. Risiko yang Belum Ditutup & Rencana Tindak Lanjut
-1. **`next@16.4.0` (A03 — Critical)**: `npm audit` melaporkan 10 advisory pada `next 16.0.0 - 16.4.4` yang membutuhkan `next@16.5.3` (via `--force`, di luar rentang versi ter-pin `"16.4.0"`). Sesuai prosedur modul, `--force` tidak dijalankan otomatis tanpa uji penuh; rencana tindak lanjut adalah memperbarui `next` & `eslint-config-next` ke `16.5.3` pada cabang uji terpisah setelah memverifikasi seluruh fitur `use cache` dan `next build`.
+## 4. Konfigurasi Keamanan Aplikasi
+- **Autentikasi & Sesi (`lib/auth.ts`, `lib/dal.ts`)**: Better Auth v1.7.30 menggunakan sesi database PostgreSQL dengan cookie `HttpOnly` & `SameSite=Lax`, `role` disetel `input: false` (anti-eskalasi peran), dan `rateLimit.customRules["/sign-in/email"]` dibatasi 5 permintaan / 60 detik.
+- **Security Headers (`next.config.ts`, `Caddyfile`)**: `poweredByHeader: false`, `Content-Security-Policy` (`object-src 'none'`, `frame-ancestors 'none'`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, serta HSTS pada reverse proxy TLS 1.2/1.3 (`Caddyfile`).
+- **Isolasi Kredensial**: Seluruh rahasia (`DATABASE_URL`, `BETTER_AUTH_SECRET`, `APP_ENCRYPTION_KEY`, `SIGNING_PRIVATE_KEY`) dimuat dari variabel lingkungan (`.env` di-ignore oleh `.gitignore`, contoh konfigurasi tanpa rahasia di `.env.example`).
+
+## 5. Tabel Hasil Pengujian Keamanan
+
+| No | Skenario Pengujian | Hasil Diharapkan | Hasil Aktual | Status |
+| :---: | :--- | :--- | :--- | :---: |
+| 1 | `POST /api/v1/komponen` tanpa sesi (`tests/api/komponen.test.ts`) | Ditolak `401 application/problem+json` | `401 Unauthorized`, `revalidateTag` tidak dipanggil | **LULUS** |
+| 2 | `DELETE /api/v1/komponen/[id]` tanpa sesi (`tests/api/akses-komponen.test.ts`) | Ditolak `401 Unauthorized` | `401 Unauthorized`, data utuh di DB | **LULUS** |
+| 3 | `GET /api/v1/pengguna` oleh `PENGGUNA` non-admin (`tests/api/akses-komponen.test.ts`) | Ditolak `403 Forbidden` | `403 Forbidden` | **LULUS** |
+| 4 | `PATCH`/`DELETE /api/v1/komponen/[id]` milik pengguna lain — IDOR (`tests/api/komponen-idor.test.ts`, `akses-komponen.test.ts`) | Ditolak `404 Not Found` + log `akses_ditolak` | `404 Not Found` + JSON `akses_ditolak` tercatat | **LULUS** |
+| 5 | Injeksi field asing `pemilikId`/`role` pada `PATCH` (`z.strictObject`) | Ditolak `422 Validation Error` | `422 application/problem+json` | **LULUS** |
+| 6 | Server Action `hapusKomponen` oleh bukan pemilik (`tests/aksi/hapus-komponen.test.ts`) | Ditolak, data tidak terhapus | Ditolak di server, baris DB utuh | **LULUS** |
+| 7 | Brute force 8× login gagal pada `/api/auth/sign-in/email` (`docs/bukti/a07-sesudah.txt`) | 5× `401`, percobaan ke-6 dst `429` | 5× `401`, 3× `429` (`x-retry-after: 60`) + log tersamar | **LULUS** |
+| 8 | SQLi `%' OR 1=1--` pada `?q=` & XSS `<img onerror=...>` (`docs/bukti/a05-*`) | Tidak bocor data tersembunyi & tidak eksekusi skrip | `data: []` & payload dirender sebagai teks biasa | **LULUS** |
+
+## 6. Risiko yang Belum Ditutup & Rencana Tindak Lanjut
+1. **`next@16.4.0` (A03 — Critical)**: `npm audit` melaporkan advisory pada `next 16.0.0 - 16.4.4` yang membutuhkan `next@16.5.3` (via `--force`, di luar rentang versi ter-pin `"16.4.0"`). Sesuai prosedur modul, `--force` tidak dijalankan otomatis tanpa uji penuh; rencana tindak lanjut adalah memperbarui `next` & `eslint-config-next` ke `16.5.3` pada cabang uji terpisah setelah memverifikasi seluruh fitur `use cache` dan `next build`.
 2. **CSP statis dengan `'unsafe-inline'` (A02/A05)**: CSP saat ini membatasi asal skrip, `object-src 'none'`, dan `frame-ancestors 'none'`, tetapi masih memakai `'unsafe-inline'` (dan `'unsafe-eval'` khusus saat `development`). Peningkatan ke CSP berbasis *nonce* di `proxy.ts` dijadwalkan sebagai pengayaan lanjutan.
-3. **`Strict-Transport-Security` / HSTS (A02)**: Belum dipasang karena aplikasi masih berjalan di `http://localhost:3000`; akan ditambahkan pada pekan 14 setelah deployment HTTPS.
-4. **Skrip statis `app/layout.tsx:30` & proteksi `POST /api/v1/komponen`**: `app/layout.tsx:30` menggunakan `dangerouslySetInnerHTML` untuk skrip statis *hydration-guard* (tanpa input pengguna). Selain itu, `POST /api/v1/komponen` direncanakan untuk ikut mengikat `ambilSesi()` dan `pemilikId` pada iterasi berikutnya (bersamaan dengan pembaruan mock pada `tests/api/komponen.test.ts`).
+3. **`Strict-Transport-Security` / HSTS (A02)**: Sudah dikonfigurasi di `Caddyfile` untuk deployment reverse proxy HTTPS, namun belum aktif di mode pengembangan lokal `http://localhost:3000`.
+4. **Skrip statis `app/layout.tsx:30`**: Menggunakan `dangerouslySetInnerHTML` hanya untuk skrip statis *hydration-guard* tanpa masukan pengguna. Adapun `POST /api/v1/komponen` kini **telah diproteksi** dengan `ambilSesi()`, `boleh(pengguna, "komponen:buat")`, dan pengikatan `pemilikId: pengguna.id`.

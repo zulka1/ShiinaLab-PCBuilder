@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { ambilSesi } from "@/lib/dal";
+import { boleh } from "@/lib/otorisasi";
 import { cariKomponen } from "@/lib/layanan/komponen";
 import {
   skemaBuatKomponen,
@@ -11,6 +13,8 @@ import {
 import {
   ambilQueryObject,
   bacaJsonBody,
+  problemBelumMasuk,
+  problemDilarang,
   problemKonflik,
   problemQueryTidakValid,
   problemServer,
@@ -137,6 +141,21 @@ export async function POST(request: Request) {
   const url = new URL(request.url);
   const instance = url.pathname;
 
+  const pengguna = await ambilSesi();
+  if (!pengguna) {
+    return problemBelumMasuk(
+      "Silakan masuk terlebih dahulu untuk menambahkan komponen.",
+      instance,
+    );
+  }
+
+  if (!boleh(pengguna, "komponen:buat")) {
+    return problemDilarang(
+      "Peran Anda tidak memiliki izin untuk menambahkan komponen.",
+      instance,
+    );
+  }
+
   const body = await bacaJsonBody(request, instance);
   if (!body.ok) {
     return body.response;
@@ -158,6 +177,7 @@ export async function POST(request: Request) {
         deskripsi: hasil.data.deskripsi,
         tersedia: hasil.data.tersedia,
         gambar,
+        pemilikId: pengguna.id,
       },
       select: kolomKomponenApi,
     });
