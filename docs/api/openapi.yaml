@@ -19,6 +19,10 @@ tags:
     description: Operasi pembacaan ulasan yang berelasi dengan komponen PC.
   - name: Kurs
     description: Integrasi layanan eksternal kurs mata uang (Frankfurter API) untuk konversi harga komponen.
+  - name: Pengguna
+    description: Endpoint administratif manajemen pengguna (khusus peran ADMIN).
+  - name: Rakitan
+    description: Penandatanganan dan verifikasi integritas Manifest Rakitan PC (Ed25519).
 
 paths:
   /komponen:
@@ -265,6 +269,137 @@ paths:
                 $ref: "#/components/schemas/KursMataUang"
         "503":
           $ref: "#/components/responses/ServiceUnavailableProblem"
+
+  /pengguna:
+    get:
+      tags:
+        - Pengguna
+      summary: Ambil daftar ringkas pengguna (Khusus ADMIN)
+      description: >
+        Mengembalikan DTO minimal pengguna (`id`, `name`, `email`, `role`).
+        Memerlukan sesi Better Auth aktif dengan peran `ADMIN`.
+      operationId: daftarPengguna
+      responses:
+        "200":
+          description: Daftar pengguna berhasil diambil oleh ADMIN.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        name:
+                          type: string
+                        email:
+                          type: string
+                          format: email
+                        role:
+                          type: string
+                          enum: [PENGGUNA, ADMIN]
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "403":
+          $ref: "#/components/responses/ForbiddenProblem"
+        "500":
+          $ref: "#/components/responses/InternalServerErrorProblem"
+
+  /rakitan/tanda-tangan:
+    post:
+      tags:
+        - Rakitan
+      summary: Tandatangani Manifest Rakitan PC dengan Ed25519
+      description: >
+        Menghitung total harga di sisi server dan menandatangani manifest rakitan PC
+        secara kriptografis menggunakan algoritma Ed25519 (RFC 8032).
+      operationId: tandatanganiRakitan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [judul, items]
+              properties:
+                judul:
+                  type: string
+                  example: PC Workstation AI ShiinaLab
+                pemilikId:
+                  type: string
+                  example: user-sintetis-01
+                items:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [komponenId, nama, kategori, harga]
+                    properties:
+                      komponenId:
+                        type: integer
+                      nama:
+                        type: string
+                      kategori:
+                        type: string
+                      harga:
+                        type: integer
+      responses:
+        "200":
+          description: Manifest berhasil ditandatangani.
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "422":
+          $ref: "#/components/responses/ValidationProblem"
+
+  /rakitan/verifikasi:
+    post:
+      tags:
+        - Rakitan
+      summary: Verifikasi tanda tangan digital Ed25519 pada Manifest Rakitan PC
+      description: >
+        Memverifikasi integritas dan keaslian paket manifest secara fail-closed.
+      operationId: verifikasiRakitan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [algoritma, keyId, tandaTanganBase64, manifest]
+              properties:
+                algoritma:
+                  type: string
+                  enum: [ed25519]
+                keyId:
+                  type: string
+                tandaTanganBase64:
+                  type: string
+                publicKeyPem:
+                  type: string
+                manifest:
+                  type: object
+      responses:
+        "200":
+          description: Hasil verifikasi integritas dan keaslian manifest.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  valid:
+                    type: boolean
+                  keyId:
+                    type: string
+                  alasan:
+                    type: string
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "422":
+          $ref: "#/components/responses/ValidationProblem"
 
 components:
   parameters:
@@ -704,3 +839,27 @@ components:
             status: 503
             detail: Layanan kurs mata uang belum dapat dihubungi. Coba lagi beberapa saat.
             instance: /api/v1/kurs
+    UnauthorizedProblem:
+      description: Pengguna belum terautentikasi (tidak memiliki sesi aktif).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+          example:
+            type: https://shiinalab.local/problems/unauthorized
+            title: Unauthorized
+            status: 401
+            detail: Autentikasi diperlukan untuk mengakses resource ini.
+            instance: /api/v1/pengguna
+    ForbiddenProblem:
+      description: Pengguna terautentikasi tetapi tidak memiliki izin peran yang sesuai.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+          example:
+            type: https://shiinalab.local/problems/forbidden
+            title: Forbidden
+            status: 403
+            detail: Hanya pengguna dengan peran ADMIN yang dapat mengakses resource ini.
+            instance: /api/v1/pengguna

@@ -79,3 +79,21 @@
   - `Dockerfile` & `docker-compose.yml`: Konfigurasi container hardened dengan user non-root UID 1001 dan jaringan privat.
   - `security/risk-register.md`: Pembaruan status mitigasi risiko R03 dan R04.
 - Verifikasi: Verifikasi sintaks Dockerfile, validasi struktur skema CycloneDX JSON, serta konsistensi 10 skenario pengujian RBAC (5 positif dan 5 negatif).
+
+
+## 2026-12-19 — Tugas 3 PAW, Kriptografi, & KKS (tag `v0.3` / `sec-0.3`)
+
+- Tool: Antigravity (Google DeepMind)
+- Tujuan:
+  1. Melengkapi dokumentasi OpenAPI 3.1.0 (`docs/api/openapi.yaml`), `.env.example`, `README.md` v0.3, serta laporan pengujian terintegrasi PAW Milestone 3 (`v0.3`).
+  2. Mengimplementasikan mekanisme kunci publik Ed25519 (`lib/crypto-pubkey.ts`, `lib/crypto-key-store.ts`), endpoint integrasi `/api/v1/rakitan/tanda-tangan` & `/api/v1/rakitan/verifikasi`, serta pengelola siklus hidup kunci (`lib/crypto-key-manager.ts`) beserta 10 skenario uji Vitest dan `docs/Kriptografi/Tugas3/KEPUTUSAN.md`.
+  3. Melengkapi hardening jaringan Docker Compose (`internal_network`), `Caddyfile` (TLS 1.2/1.3 + HSTS), aturan & simulasi deteksi keamanan (`security/detection/`), skrip backup/restore (`scripts/backup-restore-pg.sh`), playbook incident response, BCP, dan laporan gladi tabletop.
+- Ringkasan prompt:
+  1. Memeriksa ketentuan seluruh tugas, checkpoint, latihan, branch, dan tag pada folder `Tugas/tugas3`.
+  2. Menyusun commit per checkpoint/latihan pada branch kerja dan 3 branch khusus (`checkpoint-3b`, `latihan-pekan-9`, `eksperimen-pekan-11`).
+  3. Mengaudit kelengkapan rubrik PAW Tugas 3 (A1–A4, B1–B4) lalu melengkapi `README.md`, `docs/api/openapi.yaml`, `.env.example`, dan laporan pengujian `v0.3`.
+- Bagian yang digunakan / diubah:
+  - `docs/api/openapi.yaml`, `.env.example`, `README.md`, `docs/Pemrograman-aplikasi-dan-web/Tugas3/*`
+  - `lib/crypto-pubkey.ts`, `lib/crypto-key-store.ts`, `lib/crypto-key-manager.ts`, `app/api/v1/rakitan/*`, `tests/kripto/*`, `docs/Kriptografi/Tugas3/*`
+  - `docker-compose.yml`, `Caddyfile`, `scripts/backup-restore-pg.sh`, `security/*`
+- Verifikasi: `npm run test:run` (9 file uji, 43/43 test lulus), `npx tsx scripts/latihan-pekan9-ed25519.ts` (lulus), `npx tsx security/detection/simulasi-deteksi.ts` (3/3 peringatan *true positive*, 0 *false positive*), `npx tsc --noEmit`, dan `npm run build`.
