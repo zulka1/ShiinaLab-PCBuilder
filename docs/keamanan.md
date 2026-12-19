@@ -20,6 +20,8 @@ Dokumen ini merangkum arsitektur autentikasi, matriks kontrol akses berbasis per
 | `komponen:kelola-semua` | Tolak | Tolak | Boleh | Mengembalikan `{}` |
 | `pengguna:lihat` (`GET /api/v1/pengguna`) | Tolak (`401`) | Tolak (`403`) | Boleh (`200`) | DTO minimal `{ id, name, email, role }` |
 | `pengguna:ubah-peran` | Tolak (`401`) | Tolak (`403`) | Boleh | Khusus `ADMIN` |
+| Ulasan (`tambahUlasan`, `hapusUlasan` di `app/shop/ulasan-actions.ts`) | Tolak (wajib login) | Tambah: Boleh · Hapus: Tolak | Tambah & Hapus: Boleh | Hapus khusus `ADMIN` + tombol Delete disembunyikan untuk non-admin |
+| Manajemen Kunci Ed25519 (`GET`/`POST /api/v1/rakitan/kunci`) | Tolak (`401`) | Tolak (`403`) | Boleh (`200`) | Khusus `ADMIN` (rotasi & pencabutan kunci) |
 
 ## 3. Tabel Risiko & Bukti Verifikasi (OWASP Top 10:2025 — Modul 11)
 
@@ -50,6 +52,7 @@ Dokumen ini merangkum arsitektur autentikasi, matriks kontrol akses berbasis per
 | 6 | Server Action `hapusKomponen` oleh bukan pemilik (`tests/aksi/hapus-komponen.test.ts`) | Ditolak, data tidak terhapus | Ditolak di server, baris DB utuh | **LULUS** |
 | 7 | Brute force 8× login gagal pada `/api/auth/sign-in/email` (`docs/bukti/a07-sesudah.txt`) | 5× `401`, percobaan ke-6 dst `429` | 5× `401`, 3× `429` (`x-retry-after: 60`) + log tersamar | **LULUS** |
 | 8 | SQLi `%' OR 1=1--` pada `?q=` & XSS `<img onerror=...>` (`docs/bukti/a05-*`) | Tidak bocor data tersembunyi & tidak eksekusi skrip | `data: []` & payload dirender sebagai teks biasa | **LULUS** |
+| 9 | Server Action `tambahUlasan` & `hapusUlasan` tanpa sesi / non-admin (`tests/aksi/ulasan-actions.test.ts`) | Tamu & `PENGGUNA` ditolak hapus; hanya `ADMIN` boleh hapus | Ditolak di server, baris DB utuh; `ADMIN` berhasil | **LULUS** |
 
 ## 6. Risiko yang Belum Ditutup & Rencana Tindak Lanjut
 1. **`next@16.4.0` (A03 — Critical)**: `npm audit` melaporkan advisory pada `next 16.0.0 - 16.4.4` yang membutuhkan `next@16.5.3` (via `--force`, di luar rentang versi ter-pin `"16.4.0"`). Sesuai prosedur modul, `--force` tidak dijalankan otomatis tanpa uji penuh; rencana tindak lanjut adalah memperbarui `next` & `eslint-config-next` ke `16.5.3` pada cabang uji terpisah setelah memverifikasi seluruh fitur `use cache` dan `next build`.

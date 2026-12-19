@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { ambilDetailKomponen } from "@/lib/data";
+import { ambilSesi } from "@/lib/dal";
 import { formatRupiah, inferProductAttributes, type ProductCategory } from "@/app/data/mock-products";
 import { SiteFooter, SiteHeader } from "@/app/components/SiteNavigation";
 import { ProductImageGallery } from "@/app/components/ProductImageGallery";
@@ -49,10 +50,14 @@ export default async function ProductDetailPage({
     notFound();
   }
 
-  const item = await ambilDetailKomponen(id);
+  const [item, pengguna] = await Promise.all([
+    ambilDetailKomponen(id),
+    ambilSesi(),
+  ]);
   if (!item) {
     notFound();
   }
+  const adalahAdmin = pengguna?.peran === "ADMIN";
 
   const namaKategori = labelKategori[item.kategori as keyof typeof labelKategori] ?? item.kategori;
   const inferred = inferProductAttributes(item.nama, item.kategori, item.gambar);
@@ -301,14 +306,16 @@ export default async function ProductDetailPage({
                       <p className="text-slate-600 leading-relaxed">{u.komentar}</p>
                       <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1">
                         <span>{new Date(u.dibuatPada).toLocaleDateString("id-ID")}</span>
-                        <form action={hapusUlasan.bind(null, u.id, item.id)}>
-                          <button
-                            type="submit"
-                            className="text-rose-600 hover:underline font-semibold"
-                          >
-                            Delete
-                          </button>
-                        </form>
+                        {adalahAdmin && (
+                          <form action={hapusUlasan.bind(null, u.id, item.id)}>
+                            <button
+                              type="submit"
+                              className="text-rose-600 hover:underline font-semibold"
+                            >
+                              Delete
+                            </button>
+                          </form>
+                        )}
                       </div>
                     </article>
                   ))

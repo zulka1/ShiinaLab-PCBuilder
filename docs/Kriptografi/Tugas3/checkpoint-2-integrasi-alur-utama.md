@@ -10,21 +10,22 @@
 ## 1. Alur Data Integrasi
 
 ```text
-[Klien / Builder UI]
-   │  POST /api/v1/rakitan/tanda-tangan { judul, pemilikId, items[] }
+[Klien / BuilderWorkspace UI]
+   │  POST /api/v1/rakitan/tanda-tangan { judul, komponenIds[] } (dengan cookie sesi)
    ▼
-[Route Handler + Validasi Zod strictObject]
-   │  Hitung totalHarga di sisi server + bentuk ManifestRakitan
-   │  Serialisasi JSON kanonis deterministik (serialisasiKanonis)
+[Route Handler + ambilSesi() + Validasi Zod strictObject]
+   │  Ambil harga & metadata asli dari PostgreSQL (prisma.komponen.findMany)
+   │  Ikat pemilikId dari sesi + hitung totalHarga di server + serialisasiKanonis
    ▼
-[Ed25519 Signer — lib/crypto-pubkey.ts] ◄── SIGNING_PRIVATE_KEY (env / luar repo)
-   │  Hasilkan tandaTanganBase64 (64 byte) + keyId
+[PengelolaKunciEd25519 — lib/crypto-key-store.ts] ◄── SIGNING_PRIVATE_KEY (env / luar repo)
+   │  Hasilkan tandaTanganBase64 (64 byte) + keyId + sidikJariKunciPublik (SHA-256)
    ▼
-[Klien / Pihak Verifikator]
+[Klien / Verifikator]
    │  POST /api/v1/rakitan/verifikasi { algoritma, keyId, manifest, tandaTanganBase64 }
+   │  (menolak publicKeyPem dari klien -> 422)
    ▼
-[Ed25519 Verifier — Fail-Closed] ◄── SIGNING_PUBLIC_KEY (SPKI PEM)
-   │  { valid: true | false, keyId, alasan }
+[Registry Verifier — Fail-Closed] ◄── Kunci Publik Server by keyId (ACTIVE / VERIFY_ONLY / REVOKED)
+   │  { valid: true | false, keyId, statusKunci, sidikJariKunciPublik, alasan }
 ```
 
 ---

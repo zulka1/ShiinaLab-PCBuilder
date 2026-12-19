@@ -96,4 +96,4 @@
   - `docs/api/openapi.yaml`, `.env.example`, `README.md`, `docs/Pemrograman-aplikasi-dan-web/Tugas3/*`
   - `lib/crypto-pubkey.ts`, `lib/crypto-key-store.ts`, `lib/crypto-key-manager.ts`, `app/api/v1/rakitan/*`, `tests/kripto/*`, `docs/Kriptografi/Tugas3/*`
   - `docker-compose.yml`, `Caddyfile`, `scripts/backup-restore-pg.sh`, `security/*`
-- Verifikasi: `npm run test:run` (9 file uji, 43/43 test lulus), `npx tsx scripts/latihan-pekan9-ed25519.ts` (lulus), `npx tsx security/detection/simulasi-deteksi.ts` (3/3 peringatan *true positive*, 0 *false positive*), `npx tsc --noEmit`, dan `npm run build`.
+- Verifikasi: `npm run test:run` (10 file uji, 51/51 test lulus), `npx tsx scripts/latihan-pekan9-ed25519.ts` (lulus), `npx tsx security/detection/simulasi-deteksi.ts` (3/3 peringatan *true positive*, 0 *false positive*), `npx tsc --noEmit`, dan `npm run build`.

@@ -97,7 +97,7 @@ Aplikasi berjalan di `http://localhost:3000`.
 
 ### 4. Pengujian Otomatis & Pemeriksaan Build
 ```bash
-npm run test:run                                   # 9 file uji Vitest (47/47 lulus)
+npm run test:run                                   # 10 file uji Vitest (51/51 lulus)
 npx tsx scripts/latihan-pekan9-ed25519.ts          # Verifikasi tanda tangan digital Ed25519
 npx tsx security/detection/simulasi-deteksi.ts     # Simulasi 3 aturan deteksi keamanan KKS
 npx tsc --noEmit                                   # Pemeriksaan tipe TypeScript

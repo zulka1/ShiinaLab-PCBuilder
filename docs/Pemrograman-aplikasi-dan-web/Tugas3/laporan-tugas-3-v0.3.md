@@ -14,7 +14,7 @@
 | Komponen | Bukti Implementasi di Repository | Status |
 | :--- | :--- | :---: |
 | **A1. Desain API (15 poin)** | 9 endpoint RESTful terstruktur pada `app/api/v1/` (`komponen`, `komponen/[id]`, `komponen/[id]/ulasan`, `kurs`, `pengguna`, `rakitan/tanda-tangan`, `rakitan/verifikasi`), metode HTTP & status code sesuai (`200`, `201` + `Location`, `204`, `400`, `401`, `403`, `404`, `409`, `422`, `500`, `503`), serta standar galat **RFC 9457 Problem Details** (`application/problem+json`) pada `lib/api-problem.ts`. | Lengkap |
-| **A2. Endpoint & Pengujian (15 poin)** | Pengujian otomatis menggunakan **Vitest v5.1.2** pada 9 file uji (seluruh skenario normal & galat lulus): `tests/api/komponen.test.ts`, `tests/api/komponen-id.test.ts`, `tests/api/komponen-idor.test.ts`, `tests/api/akses-komponen.test.ts`, `tests/api/kurs.test.ts`, `tests/eksternal/kurs.test.ts`, `tests/aksi/hapus-komponen.test.ts`, `tests/kripto/pubkey-integrasi.test.ts`, dan `tests/kripto/key-lifecycle.test.ts`. | Lengkap |
+| **A2. Endpoint & Pengujian (15 poin)** | Pengujian otomatis menggunakan **Vitest v5.1.2** pada 10 file uji (**51/51 test LULUS**): `tests/api/komponen.test.ts`, `tests/api/komponen-id.test.ts`, `tests/api/komponen-idor.test.ts`, `tests/api/akses-komponen.test.ts`, `tests/api/kurs.test.ts`, `tests/eksternal/kurs.test.ts`, `tests/aksi/hapus-komponen.test.ts`, `tests/aksi/ulasan-actions.test.ts`, `tests/kripto/pubkey-integrasi.test.ts`, dan `tests/kripto/key-lifecycle.test.ts`. | Lengkap |
 | **A3. Integrasi Layanan (10 poin)** | Integrasi **Frankfurter API** (`lib/eksternal/kurs.ts` & `GET /api/v1/kurs`) untuk konversi harga komponen PC (IDR ↔ USD/EUR) langsung pada alur katalog/builder, dilengkapi indikator loading, timeout (`AbortSignal.timeout`), validasi Zod, dan fallback IDR saat layanan eksternal gagal (`503`/timeout). Bukti tampilan UI tersedia di `docs/praktikum/images/modul9/`. | Lengkap |
 | **A4. Dokumentasi API (10 poin)** | Spesifikasi **OpenAPI 3.1.0** lengkap dan selaras dengan seluruh implementasi endpoint di `docs/api/openapi.yaml` (+ tampilan statis `docs/api/index.html`) serta ringkasan rancangan di `docs/Pemrograman-aplikasi-dan-web/Tugas3/checkpoint-3a-rancangan-api.md`. | Lengkap |
 
@@ -42,10 +42,11 @@
  ✓ tests/api/komponen-idor.test.ts (3 tests)
  ✓ tests/api/kurs.test.ts (2 tests)
  ✓ tests/aksi/hapus-komponen.test.ts
+ ✓ tests/aksi/ulasan-actions.test.ts (4 tests)
  ✓ tests/eksternal/kurs.test.ts (4 tests)
  ✓ tests/kripto/pubkey-integrasi.test.ts (8 tests)
  ✓ tests/kripto/key-lifecycle.test.ts (5 tests)
 
- Test Files  9 passed (9)
-      Tests  47 passed (47)
+ Test Files  10 passed (10)
+      Tests  51 passed (51)
 ```

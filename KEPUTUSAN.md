@@ -124,11 +124,13 @@ Memenuhi capaian **Sub-CPMK 4 (Bagian A)** dan **Sub-CPMK 5 (Bagian B)** pada ta
 ## 7. Integrasi Kunci Publik pada Alur Utama (Bagian A — 50 Poin)
 - **Mekanisme**: Tanda Tangan Digital **Ed25519** (RFC 8032 / NIST FIPS 186-5) menggunakan `node:crypto`.
 - **Alur Produk**: Menandatangani dan memverifikasi **Manifest Rakitan PC** (*PC Build Quote*) melalui endpoint terintegrasi:
-  - `POST /api/v1/rakitan/tanda-tangan` (`app/api/v1/rakitan/tanda-tangan/route.ts`)
-  - `POST /api/v1/rakitan/verifikasi` (`app/api/v1/rakitan/verifikasi/route.ts`)
+  - `POST /api/v1/rakitan/tanda-tangan` (`app/api/v1/rakitan/tanda-tangan/route.ts`) — wajib sesi login, harga diambil dari PostgreSQL
+  - `POST /api/v1/rakitan/verifikasi` (`app/api/v1/rakitan/verifikasi/route.ts`) — verifikasi ketat terhadap registry server berdasarkan `keyId` (menolak `publicKeyPem` dari klien)
+  - `GET`/`POST /api/v1/rakitan/kunci` (`app/api/v1/rakitan/kunci/route.ts`) — khusus `ADMIN` untuk daftar metadata, rotasi, dan pencabutan kunci
+- **Integrasi UI**: `app/components/BuilderWorkspace.tsx` (panel *Kuotasi Bertanda Tangan Ed25519* dengan tombol terbitkan, verifikasi, dan sidik jari SHA-256).
 - **Modul & Uji**:
-  - `lib/crypto-pubkey.ts` & `lib/crypto-key-store.ts` (serialisasi JSON kanonis deterministik + verifikasi *fail-closed*).
-  - `tests/kripto/pubkey-integrasi.test.ts` (**6/6 skenario uji lulus**, mencakup uji normal, kanonikalisasi, tampering harga, tampering signature, kunci publik salah, dan validasi input `422`).
+  - `lib/crypto-pubkey.ts`, `lib/crypto-key-store.ts`, `lib/crypto-key-manager.ts`
+  - `tests/kripto/pubkey-integrasi.test.ts` (**8/8 skenario uji lulus**, mencakup uji normal, kanonikalisasi, penolakan `401` tanpa login, tampering harga, tampering signature, penolakan `publicKeyPem` klien, pencabutan langsung di route, dan validasi `422`).
 - **Detail Tabel Peran Kunci & Alur Data**: Lihat `docs/Kriptografi/Tugas3/checkpoint-1-tabel-peran-kunci.md` dan `docs/Kriptografi/Tugas3/checkpoint-2-integrasi-alur-utama.md`.
 
 ## 8. Siklus Hidup & Manajemen Kunci (Bagian B — 50 Poin)
@@ -140,4 +142,4 @@ Memenuhi capaian **Sub-CPMK 4 (Bagian A)** dan **Sub-CPMK 5 (Bagian B)** pada ta
   4. **Pencabutan Darurat (*Revocation*)**: `cabutKunci(keyId, alasan)` mengubah status ke `REVOKED`, menghapus buffer privat, dan menolak seluruh verifikasi secara *fail-closed*.
   5. **Pemusnahan (*Destruction*)**: `musnahkanKunci(keyId)` menghapus material kunci privat & publik (`DESTROYED`).
 - **Perbandingan Alternatif & Keputusan Lengkap**: Lihat `docs/Kriptografi/Tugas3/KEPUTUSAN.md`.
-- **Uji Otomatis**: `tests/kripto/key-lifecycle.test.ts` (**4/4 skenario uji lulus**).
+- **Uji Otomatis**: `tests/kripto/key-lifecycle.test.ts` (**5/5 skenario uji lulus**, termasuk bukti manfaat fitur sebelum vs sesudah).

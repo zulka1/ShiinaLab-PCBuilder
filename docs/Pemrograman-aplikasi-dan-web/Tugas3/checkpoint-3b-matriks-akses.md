@@ -32,6 +32,7 @@ Peran yang didukung: **Tamu (Belum Masuk)**, **`PENGGUNA`**, dan **`ADMIN`**. Ke
 | Kelola semua komponen (`komponen:kelola-semua`) | Tolak | Tolak | Boleh | Khusus `ADMIN` |
 | Lihat daftar pengguna (`GET /api/v1/pengguna`, `pengguna:lihat`) | Tolak (`401`) | Tolak (`403`) | Boleh (`200`) | DTO minimal `{ id, name, email, role }` |
 | Ubah peran pengguna (`pengguna:ubah-peran`) | Tolak (`401`) | Tolak (`403`) | Boleh | Khusus `ADMIN` / skrip `prisma/jadikan-admin.ts` |
+| Tambah & hapus ulasan (`app/shop/ulasan-actions.ts`) | Tolak | Tambah: Boleh · Hapus: Tolak | Boleh | Hapus khusus `ADMIN` (server check + tombol disembunyikan di UI) |
 
 ---
 

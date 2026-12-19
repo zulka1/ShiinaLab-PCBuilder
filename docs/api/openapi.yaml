@@ -396,6 +396,53 @@ paths:
         "422":
           $ref: "#/components/responses/ValidationProblem"
 
+  /rakitan/kunci:
+    get:
+      tags:
+        - Rakitan
+      summary: Daftar metadata kunci penandatanganan Ed25519 (Khusus ADMIN)
+      operationId: daftarKunciRakitan
+      responses:
+        "200":
+          description: Daftar metadata kunci beserta status dan sidik jari SHA-256.
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "403":
+          $ref: "#/components/responses/ForbiddenProblem"
+    post:
+      tags:
+        - Rakitan
+      summary: Rotasi atau pencabutan kunci Ed25519 (Khusus ADMIN)
+      operationId: kelolaKunciRakitan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [aksi, keyId]
+              properties:
+                aksi:
+                  type: string
+                  enum: [rotasi, cabut]
+                keyId:
+                  type: string
+                alasan:
+                  type: string
+      responses:
+        "200":
+          description: Operasi rotasi atau pencabutan kunci berhasil.
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "403":
+          $ref: "#/components/responses/ForbiddenProblem"
+        "409":
+          $ref: "#/components/responses/ConflictProblem"
+        "422":
+          $ref: "#/components/responses/ValidationProblem"
+
 components:
   parameters:
     KomponenIdPath:
