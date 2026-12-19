@@ -1,0 +1,26 @@
+id: SHIINA-DET-001
+title: Deteksi Serangan Tebak Kata Sandi (Login Brute Force)
+status: active
+severity: high
+mitre_attack:
+  tactic: Credential Access
+  technique: T1110.001 (Password Guessing)
+logsource:
+  product: shiinalab-pcbuilder
+  service: auth-security-log
+  format: json-lines
+  source_module: lib/log-keamanan.ts
+detection:
+  condition:
+    jenis: login_gagal
+  group_by:
+    - ip
+    - email
+  threshold: 5
+  window_seconds: 60
+response:
+  - Rate limit otomatis Better Auth mengembalikan HTTP 429 (x-retry-after: 60).
+  - Catat peringatan HIGH untuk investigasi IP sumber & blokir sementara via ufw jika berulang.
+tuning_notes: >
+  Ambang 5 kegagalan dalam 60 detik dipilih untuk meminimalkan false positive dari
+  pengguna yang salah ketik kata sandi 1-2 kali, sambil segera menangkap skrip brute force.
