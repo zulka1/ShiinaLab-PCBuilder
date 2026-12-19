@@ -1,0 +1,24 @@
+id: SHIINA-DET-003
+title: Deteksi Probing Endpoint Khusus Admin
+status: active
+severity: medium
+mitre_attack:
+  tactic: Discovery
+  technique: T1087 (Account Discovery)
+logsource:
+  product: shiinalab-pcbuilder
+  service: api-security-log
+  format: json-lines
+  source_module: lib/log-keamanan.ts
+detection:
+  condition:
+    jenis: akses_admin_ditolak
+    rute: GET /api/v1/pengguna
+  group_by:
+    - userId
+    - ip
+  threshold: 3
+  window_seconds: 300
+response:
+  - API mengembalikan HTTP 403 Forbidden (wajibAdmin di lib/dal.ts).
+  - Peringatan MEDIUM dicatat untuk meninjau apakah akun mencoba eskalasi hak akses.

@@ -1,17 +1,39 @@
 services:
-  # Layanan Aplikasi Web ShiinaLab
+  # Reverse Proxy Publik (Satu-satunya layanan yang mengekspos port 80 & 443)
+  proxy:
+    image: caddy:2.8-alpine
+    container_name: shiinalab-proxy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+    networks:
+      - public_network
+      - internal_network
+    security_opt:
+      - no-new-privileges:true
+
+  # Layanan Aplikasi Web ShiinaLab (Hanya di jaringan internal, port 3000 TIDAK dipublikasikan ke host)
   web:
     build:
       context: .
       dockerfile: Dockerfile
-    image: shiinalab-web:sec-0.2
+    image: shiinalab-web:sec-0.3
     container_name: shiinalab-app
     restart: unless-stopped
+    env_file:
+      - .env
     environment:
       - NODE_ENV=production
-      - DATABASE_URL=postgresql://shiina_user:ShiinaSecurePass2026!@postgres:5432/shiinalab_db?schema=public
-    ports:
-      - "127.0.0.1:3000:3000" # Hanya bind ke localhost (tidak dipublikasikan ke 0.0.0.0)
+      - DATABASE_URL=${DATABASE_URL}
+    expose:
+      - "3000"
     depends_on:
       postgres:
         condition: service_healthy
@@ -24,16 +46,15 @@ services:
     cap_add:
       - NET_BIND_SERVICE
 
-  # Layanan Database PostgreSQL (Terisolasi dari Publik)
+  # Layanan Database PostgreSQL (Terisolasi penuh di internal_network, port 5432 TIDAK dipublikasikan)
   postgres:
     image: postgres:16-alpine
     container_name: shiinalab-db
     restart: unless-stopped
     environment:
-      POSTGRES_USER: shiina_user
-      POSTGRES_PASSWORD: ShiinaSecurePass2026!
-      POSTGRES_DB: shiinalab_db
-    # Port 5432 TIDAK DIPUBLIKASIKAN ke host (hanya bisa diakses via internal_network)
+      POSTGRES_USER: ${POSTGRES_USER:-shiina_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD wajib disetel di .env}
+      POSTGRES_DB: ${POSTGRES_DB:-shiinalab_db}
     expose:
       - "5432"
     volumes:
@@ -45,16 +66,22 @@ services:
     cap_drop:
       - ALL
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U shiina_user -d shiinalab_db"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-shiina_user} -d ${POSTGRES_DB:-shiinalab_db}"]
       interval: 10s
       timeout: 5s
       retries: 5
 
 networks:
+  public_network:
+    driver: bridge
   internal_network:
     driver: bridge
-    internal: false
+    internal: true
 
 volumes:
   postgres_data:
+    driver: local
+  caddy_data:
+    driver: local
+  caddy_config:
     driver: local

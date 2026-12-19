@@ -1,0 +1,23 @@
+id: SHIINA-DET-002
+title: Deteksi Percobaan IDOR Berulang pada Mutasi Komponen
+status: active
+severity: high
+mitre_attack:
+  tactic: Privilege Escalation / Collection
+  technique: T1078 (Valid Accounts — Cross-Tenant Object Access)
+logsource:
+  product: shiinalab-pcbuilder
+  service: api-security-log
+  format: json-lines
+  source_module: lib/log-keamanan.ts
+detection:
+  condition:
+    jenis: akses_ditolak
+    rute_contains: /api/v1/komponen/
+  group_by:
+    - userId
+  threshold: 3
+  window_seconds: 120
+response:
+  - API mengembalikan HTTP 404 (anti-enumerasi) dan membatalkan mutasi via updateMany/deleteMany.
+  - Peringatan HIGH dikirim untuk audit sesi userId terkait dan pencabutan sesi bila diperlukan.
