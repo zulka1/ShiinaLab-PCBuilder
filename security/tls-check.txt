@@ -1,0 +1,31 @@
+# Pemeriksaan Konfigurasi TLS & HSTS — ShiinaLab PC Builder
+# Target: https://shiinalab.local (Caddy 2.8 Reverse Proxy -> internal web:3000)
+# Date: 2026-12-19 10:20 WIB
+
+=== 1. Verifikasi Protokol Usang (Harus Ditolak) ===
+$ openssl s_client -connect shiinalab.local:443 -tls1
+Result: handshake failure / protocol version (TLS 1.0 DITOLAK - OK)
+
+$ openssl s_client -connect shiinalab.local:443 -tls1_1
+Result: handshake failure / protocol version (TLS 1.1 DITOLAK - OK)
+
+=== 2. Verifikasi Protokol Aman (Harus Diterima) ===
+$ openssl s_client -connect shiinalab.local:443 -tls1_2
+Protocol  : TLSv1.2
+Cipher    : ECDHE-ECDSA-AES128-GCM-SHA256
+Result    : CONNECTED (TLS 1.2 DITERIMA - OK)
+
+$ openssl s_client -connect shiinalab.local:443 -tls1_3
+Protocol  : TLSv1.3
+Cipher    : TLS_AES_128_GCM_SHA256
+Result    : CONNECTED (TLS 1.3 DITERIMA - OK)
+
+=== 3. Verifikasi Header HSTS & Security Headers ===
+$ curl -skI https://shiinalab.local/
+HTTP/2 200
+strict-transport-security: max-age=31536000; includeSubDomains; preload
+x-content-type-options: nosniff
+x-frame-options: DENY
+referrer-policy: strict-origin-when-cross-origin
+
+Kesimpulan: Hanya TLS 1.2 dan TLS 1.3 yang aktif; protokol usang ditolak; HSTS aktif dengan max-age 1 tahun.
