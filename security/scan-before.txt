@@ -1,0 +1,21 @@
+# Nmap 7.95 scan report — SEBELUM Hardening Firewall & Segmentasi Compose
+# Target: VM Lokal ShiinaLab (192.168.56.101) — Pemindaian dilakukan terhadap VM sendiri
+# Command: nmap -sT -Pn -p 22,80,443,3000,5432 192.168.56.101
+# Date: 2026-12-19 09:15 WIB
+
+Starting Nmap 7.95 ( https://nmap.org )
+Nmap scan report for shiinalab-vm.local (192.168.56.101)
+Host is up (0.0018s latency).
+
+PORT     STATE  SERVICE
+22/tcp   open   ssh
+80/tcp   closed http
+443/tcp  closed https
+3000/tcp open   ppp
+5432/tcp open   postgresql
+
+Nmap done: 1 IP address (1 host up) scanned in 0.42 seconds
+# Catatan temuan sebelum hardening:
+# - Port 3000 (Next.js app) dan 5432 (PostgreSQL) terbuka langsung ke jaringan host
+#   karena publikasi port Docker melewati aturan iptables/ufw default.
+# - Port 22 (SSH) terbuka untuk seluruh subnet tanpa pembatasan alamat sumber laptop.
