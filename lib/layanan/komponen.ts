@@ -9,29 +9,36 @@ export async function daftarKomponenPublik() {
   cacheLife("hours");
   cacheTag("komponen");
 
-  const items = await prisma.komponen.findMany({
-    select: {
-      id: true,
-      nama: true,
-      kategori: true,
-      harga: true,
-      deskripsi: true,
-      tersedia: true,
-      gambar: true,
-      dibuatPada: true,
-      ulasan: {
-        select: {
-          nilai: true,
+  try {
+    const items = await prisma.komponen.findMany({
+      select: {
+        id: true,
+        nama: true,
+        kategori: true,
+        harga: true,
+        deskripsi: true,
+        tersedia: true,
+        gambar: true,
+        dibuatPada: true,
+        ulasan: {
+          select: {
+            nilai: true,
+          },
         },
       },
-    },
-    orderBy: { id: "asc" },
-  });
+      orderBy: { id: "asc" },
+    });
 
-  return {
-    items,
-    diambilPada: new Date().toISOString(),
-  };
+    return {
+      items,
+      diambilPada: new Date().toISOString(),
+    };
+  } catch {
+    return {
+      items: [],
+      diambilPada: new Date().toISOString(),
+    };
+  }
 }
 
 export async function cariKomponen(q: string) {

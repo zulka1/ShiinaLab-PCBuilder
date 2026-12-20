@@ -12,7 +12,14 @@ export const metadata: Metadata = {
 };
 
 export default async function ShopPage() {
-  const { items: dataDb } = await daftarKomponenPublik();
+  let dataDb: Awaited<ReturnType<typeof daftarKomponenPublik>>["items"] = [];
+  try {
+    const res = await daftarKomponenPublik();
+    dataDb = res.items;
+  } catch {
+    // Fallback ke katalog awal saat prerender build tanpa koneksi PostgreSQL
+    dataDb = [];
+  }
 
   let products: Product[] = mockProducts;
 

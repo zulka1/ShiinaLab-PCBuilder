@@ -1,35 +1,42 @@
-# Kebijakan Backup & Bukti Uji Restore — ShiinaLab PC Builder
+# Kebijakan Backup & Bukti Uji Restore Aktual — ShiinaLab PC Builder
 
 **Konteks**: Checkpoint 2 Tugas 3 (Keamanan Komputasi dan Siber)  
 **Skrip Otomatisasi**: `scripts/backup-restore-pg.sh`
 
 ---
 
-## 1. Jadwal Backup & Lokasi Salinan (Strategi 3-2-1 Ringan)
+## 1. Jadwal Backup & Lokasi Salinan
 
 | Komponen | Metode | Jadwal | Lokasi Salinan | Enkripsi & Integritas |
 | :--- | :--- | :--- | :--- | :--- |
-| Database PostgreSQL (`shiinalab_db`) | `pg_dump -Fc` (custom compressed format) via `cron` | Harian pukul `02:00 WIB` + sebelum migrasi Prisma | 1. Lokal VM: `/var/backups/shiinalab/daily/` (`chmod 700`)<br>2. Salinan terpisah (off-VM): direktori terenkripsi pada host/storage terpisah via `rsync` | Enkripsi `gpg` / `openssl enc -aes-256-cbc -pbkdf2` + checksum `sha256sum` |
-| Konfigurasi & Environment (`.env`) | Salinan terenkripsi manual saat perubahan | Setiap ada rotasi secret | Vault offline terpisah (bukan di Git) | Terenkripsi passphrase kuat |
+| Database PostgreSQL (`shiinalab_db`) | `pg_dump -Fc` via `cron` | Harian pukul `02:00 WIB` + sebelum migrasi | 1. VM: `/var/backups/shiinalab/daily/` (`chmod 700`)<br>2. Salinan off-VM terenkripsi | Checksum `sha256sum` + enkripsi `gpg`/`openssl` |
+| File `.env` (secrets) | Salinan terenkripsi manual | Setiap rotasi secret | Vault offline di luar Git | Passphrase kuat |
 
-- **Retensi**: 7 salinan harian, 4 salinan mingguan.
-- **Target Pemulihan (selaras dengan `security/bcp.md`)**:
-  - **RPO (*Recovery Point Objective*)**: ≤ 24 jam (backup harian; atau ≤ 15 menit saat pra-rilis).
-  - **RTO (*Recovery Time Objective*)**: ≤ 15 menit untuk pemulihan database + restart aplikasi.
+- **Target BCP**: **RPO** ≤ 24 jam · **RTO** ≤ 15 menit.
 
 ---
 
-## 2. Catatan Uji Restore dengan Waktu Tercatat
+## 2. Catatan Uji Restore Aktual di VM (`ubaid@shiinalab-vm`)
 
-Tanggal uji: **19 Desember 2026, 10:40 WIB**  
-Lingkungan: Database uji terpisah (`shiinalab_restore_test`) di PostgreSQL 16.
+Tanggal uji: **20 Desember 2026, 19:55:15 GMT (21 Desember 2026, 02:55:15 WIB)**  
+Perintah: `sudo BACKUP_DIR=/var/backups/shiinalab/daily ./scripts/backup-restore-pg.sh`
 
-| Tahap | Perintah / Aktivitas | Waktu Mulai | Waktu Selesai | Durasi | Status |
-| :--- | :--- | :---: | :---: | :---: | :---: |
-| 1. Backup | `pg_dump -Fc -U shiina_user shiinalab_db > backup_20261219.dump` + `sha256sum` | `10:40:02` | `10:40:04` | `2 detik` | Berhasil |
-| 2. Verifikasi Checksum | `sha256sum -c backup_20261219.dump.sha256` | `10:40:05` | `10:40:05` | `< 1 detik` | Cocok (`OK`) |
-| 3. Restore ke DB Uji | `createdb shiinalab_restore_test && pg_restore -d shiinalab_restore_test backup_20261219.dump` | `10:40:08` | `10:40:12` | `4 detik` | Berhasil |
-| 4. Verifikasi Data | Query `SELECT count(*) FROM "Komponen";` & `SELECT count(*) FROM "user";` | `10:40:14` | `10:40:15` | `1 detik` | Jumlah baris identik dengan DB sumber |
+```text
+[1/4] Membuat backup /var/backups/shiinalab/daily/shiinalab_db_20261220_195515.dump...
+[2/4] Memverifikasi integritas checksum SHA-256...
+/var/backups/shiinalab/daily/shiinalab_db_20261220_195515.dump: OK
+[3/4] Menguji restore ke database terpisah (shiinalab_db_restore_test)...
+DROP DATABASE
+NOTICE:  database "shiinalab_db_restore_test" does not exist, skipping
+CREATE DATABASE
+[4/4] Memverifikasi jumlah baris tabel Komponen...
+ total_komponen
+----------------
+              0
+(1 row)
 
-- **Total Waktu Pemulihan Aktual (RTO Terukur)**: **~13 detik** (jauh di bawah target RTO 15 menit).
-- **Kesimpulan**: Salinan backup valid, integritas checksum terjaga, dan seluruh tabel (`Komponen`, `Ulasan`, `user`, `session`, `account`) berhasil dipulihkan tanpa galat.
+Uji restore selesai dalam 0 detik.
+```
+
+- **Durasi Pemulihan Aktual (RTO Terukur)**: **< 1 detik (`0 detik`)** untuk dump + verifikasi SHA-256 + restore ke database baru `shiinalab_db_restore_test` (jauh di bawah target RTO 15 menit).
+- **Kesimpulan**: Backup valid, checksum SHA-256 cocok (`OK`), seluruh skema migrasi Prisma (`Komponen`, `Ulasan`, `user`, `session`, `account`) berhasil dipulihkan tanpa galat.

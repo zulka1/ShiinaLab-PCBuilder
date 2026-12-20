@@ -1,31 +1,36 @@
-# Pemeriksaan Konfigurasi TLS & HSTS — ShiinaLab PC Builder
-# Target: https://shiinalab.local (Caddy 2.8 Reverse Proxy -> internal web:3000)
-# Date: 2026-12-19 10:20 WIB
+# Pemeriksaan Konfigurasi TLS & HSTS Aktual — ShiinaLab PC Builder
+# Host VM : ubaid@shiinalab-vm (192.168.0.102) — Caddy 2.8 Reverse Proxy -> internal web:3000
+# Tanggal : 2026-12-20 19:52:50 GMT (2026-12-21 02:52:50 WIB)
 
-=== 1. Verifikasi Protokol Usang (Harus Ditolak) ===
-$ openssl s_client -connect shiinalab.local:443 -tls1
-Result: handshake failure / protocol version (TLS 1.0 DITOLAK - OK)
+=== 1. Verifikasi Protokol Usang (DITOLAK) ===
+$ openssl s_client -connect localhost:443 -servername shiinalab.local -tls1 </dev/null
+404704C8D6780000:error:0A0000BF:SSL routines:tls_setup_handshake:no protocols available:../ssl/statem/statem_lib.c:155:
 
-$ openssl s_client -connect shiinalab.local:443 -tls1_1
-Result: handshake failure / protocol version (TLS 1.1 DITOLAK - OK)
+$ openssl s_client -connect localhost:443 -servername shiinalab.local -tls1_1 </dev/null
+402703375B720000:error:0A0000BF:SSL routines:tls_setup_handshake:no protocols available:../ssl/statem/statem_lib.c:155:
 
-=== 2. Verifikasi Protokol Aman (Harus Diterima) ===
-$ openssl s_client -connect shiinalab.local:443 -tls1_2
-Protocol  : TLSv1.2
-Cipher    : ECDHE-ECDSA-AES128-GCM-SHA256
-Result    : CONNECTED (TLS 1.2 DITERIMA - OK)
+=== 2. Verifikasi Protokol Aman (DITERIMA) ===
+$ openssl s_client -connect localhost:443 -servername shiinalab.local -tls1_2 </dev/null
+New, TLSv1.2, Cipher is ECDHE-ECDSA-AES128-GCM-SHA256
+    Protocol  : TLSv1.2
+    Cipher    : ECDHE-ECDSA-AES128-GCM-SHA256
 
-$ openssl s_client -connect shiinalab.local:443 -tls1_3
-Protocol  : TLSv1.3
-Cipher    : TLS_AES_128_GCM_SHA256
-Result    : CONNECTED (TLS 1.3 DITERIMA - OK)
+$ openssl s_client -connect localhost:443 -servername shiinalab.local -tls1_3 </dev/null
+New, TLSv1.3, Cipher is TLS_AES_128_GCM_SHA256
+    Protocol  : TLSv1.3
+    Cipher    : TLS_AES_128_GCM_SHA256
 
 === 3. Verifikasi Header HSTS & Security Headers ===
-$ curl -skI https://shiinalab.local/
+$ curl -skI --resolve shiinalab.local:443:127.0.0.1 https://shiinalab.local/
 HTTP/2 200
+alt-svc: h3=":443"; ma=2592000
+content-security-policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+date: Sun, 20 Dec 2026 19:52:50 GMT
+permissions-policy: camera=(), microphone=(), geolocation=()
+referrer-policy: strict-origin-when-cross-origin
 strict-transport-security: max-age=31536000; includeSubDomains; preload
 x-content-type-options: nosniff
 x-frame-options: DENY
-referrer-policy: strict-origin-when-cross-origin
 
-Kesimpulan: Hanya TLS 1.2 dan TLS 1.3 yang aktif; protokol usang ditolak; HSTS aktif dengan max-age 1 tahun.
+Kesimpulan: TLS 1.0 & 1.1 ditolak; hanya TLS 1.2 & TLS 1.3 aktif; HSTS aktif dengan max-age=31536000; includeSubDomains; preload.
