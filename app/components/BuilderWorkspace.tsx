@@ -94,6 +94,22 @@ function calculateCompatibility(
   return results;
 }
 
+function buildSelectedProducts(
+  selectedIds: SelectedComponents,
+  allProducts: Product[],
+): Partial<Record<ProductCategory, Product>> {
+  const map: Partial<Record<ProductCategory, Product>> = {};
+  for (const [cat, id] of Object.entries(selectedIds)) {
+    if (id) {
+      const found = allProducts.find((p) => p.id === id);
+      if (found) {
+        map[cat as ProductCategory] = found;
+      }
+    }
+  }
+  return map;
+}
+
 export function BuilderWorkspace({
   allProducts = mockProducts,
 }: {
@@ -200,18 +216,7 @@ export function BuilderWorkspace({
     }
   }
 
-  const selectedProducts = useMemo(() => {
-    const map: Partial<Record<ProductCategory, Product>> = {};
-    for (const [cat, id] of Object.entries(selectedIds)) {
-      if (id) {
-        const found = allProducts.find((p) => p.id === id);
-        if (found) {
-          map[cat as ProductCategory] = found;
-        }
-      }
-    }
-    return map;
-  }, [selectedIds, allProducts]);
+  const selectedProducts = buildSelectedProducts(selectedIds, allProducts);
 
   const selectedCount = Object.keys(selectedProducts).length;
 

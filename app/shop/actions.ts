@@ -37,9 +37,14 @@ export async function simpanKomponen(
   const tersedia =
     tersediaRaw === "on" || tersediaRaw === "true" || tersediaRaw === "1";
 
+  const gambarMentah = formData.get("gambar");
   const hasil = skemaKomponen.safeParse({
-    ...mentah,
+    nama: formData.get("nama") ?? "",
+    kategori: formData.get("kategori") ?? "",
+    harga: formData.get("harga") ?? "",
+    deskripsi: formData.get("deskripsi") ?? "",
     tersedia,
+    ...(gambarMentah !== null ? { gambar: String(gambarMentah) } : {}),
   });
 
   if (!hasil.success) {
@@ -97,7 +102,17 @@ export async function ubahKomponen(
     return { pesan: "Silakan masuk terlebih dahulu." };
   }
 
-  const hasil = skemaKomponen.safeParse(Object.fromEntries(formData));
+  const tersediaRaw = formData.get("tersedia");
+  const tersedia =
+    tersediaRaw === "on" || tersediaRaw === "true" || tersediaRaw === "1";
+
+  const hasil = skemaKomponen.safeParse({
+    nama: formData.get("nama") ?? "",
+    kategori: formData.get("kategori") ?? "",
+    harga: formData.get("harga") ?? "",
+    deskripsi: formData.get("deskripsi") ?? "",
+    tersedia,
+  });
 
   if (!hasil.success) {
     return {
