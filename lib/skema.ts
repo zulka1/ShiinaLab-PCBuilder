@@ -24,7 +24,7 @@ export const labelKategori: Record<KategoriKomponen, string> = {
   Cooler: "Liquid Cooling",
 };
 
-export const skemaKomponen = z.object({
+export const skemaKomponen = z.strictObject({
   nama: z
     .string()
     .trim()
@@ -136,7 +136,7 @@ const skemaGambarApi = z
   .nullable()
   .optional();
 
-export const skemaBuatKomponen = z.object({
+export const skemaBuatKomponen = z.strictObject({
   nama: skemaKomponen.shape.nama,
   kategori: z.enum(kategoriKomponen, {
     error: "Kategori komponen tidak valid",

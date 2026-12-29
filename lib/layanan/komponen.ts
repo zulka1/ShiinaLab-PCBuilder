@@ -73,6 +73,12 @@ export async function daftarKomponenMilik(p: Pengguna) {
   });
 }
 
+export async function ambilKomponenMilik(p: Pengguna, id: number) {
+  return prisma.komponen.findFirst({
+    where: { id, ...cakupanKomponen(p) },
+  });
+}
+
 export type DataBuatKomponen = {
   nama: string;
   kategori: Kategori;
